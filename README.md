@@ -132,9 +132,18 @@ recordada, huella rechazada, huella cambiada y el almacén cifrado.
 - **`.github/workflows/ci.yml`** — on every push to `main` and every pull request:
   builds the UI, runs format and clippy checks, builds the core on **Windows, macOS and Linux**
   and runs the integration tests against a real sshd.
-- **`.github/workflows/release.yml`** — when a `v*` tag is pushed, builds the
-  Windows (`.msi`, `.exe`), macOS (universal `.dmg`: Apple Silicon and Intel) and
-  Linux (`.deb`, `.AppImage`, `.rpm`) installers and leaves them in a draft release.
+- **`.github/workflows/release.yml`** — on **every merge into `main`**, publishes a
+  GitHub release with the Windows (`.msi`, `.exe`), macOS (universal `.dmg`: Apple
+  Silicon and Intel) and Linux (`.deb`, `.AppImage`, `.rpm`) installers. The release
+  is only published once all three systems have built; if one fails it stays as a
+  draft. Release notes are generated from the merged pull requests.
+
+**Cutting a new version:** each release takes its version from `package.json`,
+`src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` and is tagged `v<version>`, so
+every merge into `main` needs a new version. In the pull request into `main`, bump
+the number in those three files (they must match). The CI job *Release version*
+fails if they differ or if that version was already released, so this is caught
+before merging.
 
 **Unsigned macOS builds:** without an Apple Developer account the app is only
 *ad-hoc* signed, and on first launch macOS warns that it cannot verify the developer
@@ -143,16 +152,8 @@ To sign and notarize it, add `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` as
 repository secrets and pass them as `env` to the `tauri-action` step in `release.yml`.
 
-Para sacar una versión nueva: sube el número en `package.json`,
-`src-tauri/Cargo.toml` y `src-tauri/tauri.conf.json`, y luego:
-
-```bash
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-En **Settings › Actions › General** del repositorio, deja activado
-*Read and write permissions* para que el flujo pueda crear la release.
+In the repository's **Settings › Actions › General**, keep
+*Read and write permissions* enabled so the workflow can create the release.
 
 ## Siguientes pasos sugeridos
 

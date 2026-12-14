@@ -27,6 +27,16 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  release-version:
+    # Every merge into main publishes a release (release.yml), so a pull request
+    # into main must bump the version. Catch it here instead of after merging.
+    name: Release version
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-release-version.sh
+
   rust:
     name: Núcleo Rust (${{ matrix.platform }})
     strategy:
