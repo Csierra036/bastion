@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bastión</title>
+</head>
+<body>
+  <div id="app">
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l5 5-5 5"/><path d="M12 18h8"/></svg>
+        <span>Bastión</span>
+      </div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Sesiones abiertas"></div>
+      <button class="icon-btn" id="btn-home" aria-label="Pestaña nueva (Ctrl+Shift+T)" title="Pestaña nueva (Ctrl+Shift+T)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <div class="drag-space" data-tauri-drag-region></div>
+      <button class="icon-btn" id="btn-settings" aria-label="Ajustes de tipografía" title="Ajustes">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+      </button>
+      <div class="win-controls">
+        <button id="win-min" aria-label="Minimizar"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+        <button id="win-max" aria-label="Maximizar"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="5" width="14" height="14"/></svg></button>
+        <button id="win-close" class="close" aria-label="Cerrar ventana"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      </div>
+    </header>
+
+    <div class="addressbar">
+      <div class="address" id="address"></div>
+      <div class="toolbar">
+        <button class="btn" id="btn-split" aria-pressed="false" title="Ver dos sesiones a la vez (Ctrl+Shift+D)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>Dividir
+        </button>
+        <button class="btn" id="btn-reconnect">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>Reconectar
+        </button>
+        <button class="btn danger" id="btn-disconnect">Desconectar</button>
+      </div>
+    </div>
+
+    <div class="body">
+      <aside class="sidebar">
+        <label class="search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span class="sr-only">Buscar servidor</span>
+          <input id="search" placeholder="Buscar servidor, IP o etiqueta" autocomplete="off" spellcheck="false">
+          <kbd>Ctrl ⇧ K</kbd>
+        </label>
+        <button class="btn primary block" id="btn-new">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva conexión
+        </button>
+        <nav id="groups" class="groups" aria-label="Servidores"></nav>
+        <div class="sidebar-foot" id="vault-info"></div>
+      </aside>
+      <main id="panes" class="panes"></main>
+    </div>
+
+    <footer class="statusbar" id="statusbar"></footer>
+  </div>
+  <div id="modal-root"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

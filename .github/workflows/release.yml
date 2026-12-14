@@ -1,0 +1,49 @@
+# Genera los instaladores de Windows (.msi, .exe) y Linux (.deb, .AppImage, .rpm)
+# y los sube a un borrador de release en GitHub.
+#
+# Para publicar una versión:
+#   1. Sube la versión en package.json, src-tauri/Cargo.toml y src-tauri/tauri.conf.json
+#   2. git tag v0.2.0 && git push origin v0.2.0
+#   3. Revisa el borrador en la pestaña Releases de GitHub y publícalo.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Instaladores (${{ matrix.platform }})
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Dependencias de Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Bastión v__VERSION__
+          releaseBody: Descarga el instalador de tu sistema en la lista de archivos de abajo.
+          releaseDraft: true
+          prerelease: false
