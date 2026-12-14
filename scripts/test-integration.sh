@@ -18,7 +18,10 @@ run_tests() {
   cargo test --lib -- --ignored --test-threads=1
 }
 
-if [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && -z "${BASTION_FRESH_KEYRING:-}" ]]; then
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  # macOS: the tests use the user's login Keychain, which is already unlocked.
+  run_tests
+elif [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && -z "${BASTION_FRESH_KEYRING:-}" ]]; then
   run_tests
 else
   export -f run_tests
