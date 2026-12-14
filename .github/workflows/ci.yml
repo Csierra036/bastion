@@ -89,7 +89,18 @@ jobs:
     # versión y de empaquetado entre distribuciones.
     name: Linux (${{ matrix.name }})
     runs-on: ubuntu-latest
-    container: ${{ matrix.image }}
+    container:
+      image: ${{ matrix.image }}
+      # Las pruebas corren como root dentro del contenedor. Como root,
+      # gnome-keyring-daemon se queda solo con CAP_IPC_LOCK (bloquear secretos en
+      # memoria); Docker no la concede por defecto y el demonio se cierra con
+      # "error dropping process capabilities". Fuera de un contenedor no pasa.
+      options: --cap-add=IPC_LOCK
+      # Al añadir rutas con GITHUB_PATH (lo hace rust-toolchain), el runner parte
+      # del PATH que declara la imagen. opensuse/tumbleweed no declara ninguno y
+      # el PATH se queda sin /usr/bin (ni bash se encuentra). Se fija el estándar.
+      env:
+        PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     strategy:
       fail-fast: false
       matrix:
