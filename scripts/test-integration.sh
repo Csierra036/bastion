@@ -25,8 +25,12 @@ else
   export ROOT
   # Llavero temporal y aislado: no toca el del usuario y siempre empieza vacío.
   XDG_DATA_HOME="$(mktemp -d)"
-  export XDG_DATA_HOME
-  trap 'rm -rf "$XDG_DATA_HOME"' EXIT
+  # Sin sesión de escritorio no hay XDG_RUNTIME_DIR, y gnome-keyring intenta
+  # crear su socket en ~/.cache, que en un contenedor puede no existir.
+  XDG_RUNTIME_DIR="$(mktemp -d)"
+  chmod 700 "$XDG_RUNTIME_DIR"
+  export XDG_DATA_HOME XDG_RUNTIME_DIR
+  trap 'rm -rf "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"' EXIT
   dbus-run-session -- bash -c '
     mkdir -p "$XDG_DATA_HOME/keyrings"
     eval "$(printf "pruebas" | gnome-keyring-daemon --replace --daemonize --unlock --components=secrets 2>/dev/null)"
