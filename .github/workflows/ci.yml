@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-22.04, windows-latest]
+        platform: [ubuntu-22.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
@@ -61,15 +61,21 @@ jobs:
         run: cargo test
 
   integration:
-    name: Integración (SSH real + llavero)
-    runs-on: ubuntu-22.04
+    # macOS covers its own sshd and the macOS Keychain instead of Secret Service.
+    name: Integration (real SSH + keyring, ${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - name: Dependencias
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev \
@@ -81,6 +87,38 @@ jobs:
           BASTION_TEST_DIR: ${{ runner.temp }}/ssh
           BASTION_FRESH_KEYRING: "1"
         run: scripts/test-integration.sh
+      - name: sshd log
+        if: failure()
+        run: sudo cat "$RUNNER_TEMP/ssh/sshd.log" || true
+
+  macos-app:
+    # Builds the real .app bundle, not just the Rust code: checks
+    # tauri.macos.conf.json, the .icns icon and the bundling step on every pull
+    # request instead of only at release time. Native architecture only; the
+    # release builds the universal binary.
+    name: macOS app bundle
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build Bastion.app
+        run: npm run tauri build -- --bundles app
+      - name: Check the bundle
+        run: |
+          app=$(ls -d src-tauri/target/release/bundle/macos/*.app)
+          echo "Bundle: $app"
+          ls -l "$app/Contents/MacOS"
+          test -n "$(find "$app/Contents/MacOS" -type f -perm -u+x)"
+          plutil -p "$app/Contents/Info.plist" | grep -E 'CFBundleIdentifier|LSMinimumSystemVersion'
+          codesign --verify --verbose "$app"
 
   distros:
     # Ubuntu ya se prueba arriba. Aquí, las otras grandes familias de Linux,
