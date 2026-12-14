@@ -87,6 +87,9 @@ jobs:
           BASTION_TEST_DIR: ${{ runner.temp }}/ssh
           BASTION_FRESH_KEYRING: "1"
         run: scripts/test-integration.sh
+      - name: sshd log
+        if: failure()
+        run: sudo cat "$RUNNER_TEMP/ssh/sshd.log" || true
 
   macos-app:
     # Builds the real .app bundle, not just the Rust code: checks

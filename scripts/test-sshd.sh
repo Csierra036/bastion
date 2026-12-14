@@ -35,6 +35,12 @@ if ((MACOS)); then
     createhomedir -c -u "$USER_NAME" >/dev/null
   fi
   HOME_DIR=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory | awk '{print $2}')
+  # When Remote Login is limited to some users, macOS's sshd only accepts
+  # members of com.apple.access_ssh and rejects everyone else, whatever the
+  # auth method. Add the test user to that group if it exists.
+  if dscl . -read /Groups/com.apple.access_ssh >/dev/null 2>&1; then
+    dseditgroup -o edit -a "$USER_NAME" -t user com.apple.access_ssh
+  fi
 else
   id "$USER_NAME" >/dev/null 2>&1 || useradd -m -s /bin/bash "$USER_NAME"
   echo "$USER_NAME:$PASSWORD" | chpasswd
@@ -63,6 +69,7 @@ KbdInteractiveAuthentication no
 UsePAM yes
 AllowTcpForwarding yes
 StrictModes no
+LogLevel VERBOSE
 EOF
 
 [[ -f "$DIR/sshd.pid" ]] && kill "$(cat "$DIR/sshd.pid")" 2>/dev/null || true
