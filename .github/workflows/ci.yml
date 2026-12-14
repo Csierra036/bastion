@@ -96,6 +96,11 @@ jobs:
       # memoria); Docker no la concede por defecto y el demonio se cierra con
       # "error dropping process capabilities". Fuera de un contenedor no pasa.
       options: --cap-add=IPC_LOCK
+      # Al añadir rutas con GITHUB_PATH (lo hace rust-toolchain), el runner parte
+      # del PATH que declara la imagen. opensuse/tumbleweed no declara ninguno y
+      # el PATH se queda sin /usr/bin (ni bash se encuentra). Se fija el estándar.
+      env:
+        PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     strategy:
       fail-fast: false
       matrix:
