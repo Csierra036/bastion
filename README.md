@@ -28,11 +28,13 @@ Comunes: [Rust](https://rustup.rs) (estable) y [Node.js](https://nodejs.org) 20 
 - *Microsoft C++ Build Tools* (carga de trabajo "Desarrollo para el escritorio con C++").
 - WebView2 ya viene instalado en Windows 10 (actualizado) y 11.
 
-**Ubuntu / Debian**
+**Linux** (Debian, Ubuntu, Fedora, Arch, openSUSE y derivadas)
 ```bash
-sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
-  libayatana-appindicator3-dev libssl-dev build-essential pkg-config
+sudo scripts/install-linux-deps.sh            # añade --tests para las pruebas de integración
 ```
+El script detecta la distribución e instala WebKitGTK 4.1, GTK 3, librsvg,
+appindicator, OpenSSL y dbus con su gestor de paquetes (apt, dnf, pacman o zypper).
+El CI compila y ejecuta todas las pruebas en Ubuntu, Debian, Fedora, Arch y openSUSE.
 Para el almacén de claves hace falta un llavero del sistema desbloqueado
 (GNOME Keyring o KWallet). En Ubuntu de escritorio ya viene así.
 
