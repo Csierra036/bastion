@@ -87,7 +87,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function fontStack(family: string, mono: boolean): string {
   const safe = family.replace(/["\\]/g, "");
-  return mono ? `"${safe}", ui-monospace, Consolas, monospace` : `"${safe}", system-ui, "Segoe UI", sans-serif`;
+  return mono
+    ? `"${safe}", ui-monospace, "SF Mono", Menlo, Consolas, monospace`
+    : `"${safe}", system-ui, -apple-system, "Segoe UI", sans-serif`;
 }
 
 export { Channel };
