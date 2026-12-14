@@ -114,6 +114,14 @@ jobs:
       - uses: actions/checkout@v7
       - name: Dependencias
         run: bash scripts/install-linux-deps.sh --tests
+      # Arch instala gnome-keyring-daemon con la capacidad cap_ipc_lock. Dentro
+      # de un contenedor no puede soltarla y se cierra ("error dropping process
+      # capabilities"). En un Arch normal no pasa; solo se quita aquí.
+      - name: Llavero en contenedor (Arch)
+        if: matrix.image == 'archlinux:latest'
+        run: |
+          pacman -S --noconfirm --needed libcap
+          setcap -r /usr/bin/gnome-keyring-daemon
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
