@@ -1,4 +1,4 @@
-// Una pestaña = una sesión SSH con su propio terminal xterm.js.
+// One tab = one SSH session with its own xterm.js terminal.
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
@@ -20,20 +20,20 @@ let counter = 0;
 
 export class Session {
   readonly tabId = `tab-${++counter}`;
-  /** Contenedor de la pestaña: título (visible en vista dividida) + terminal. */
+  /** Tab container: title (visible in split view) + terminal. */
   readonly el: HTMLDivElement;
   private host: HTMLDivElement;
   readonly term: Terminal;
   private fit = new FitAddon();
   private webgl: WebglAddon | null = null;
   private sshId: string | null = null;
-  /** Se resuelve con el id de la sesión en Rust (los avisos pueden llegar antes). */
+  /** Resolves to the Rust session id (events may arrive before it). */
   private pendingId: Promise<string | null> = Promise.resolve(null);
   private resizeObs: ResizeObserver;
   state: SessionState = "connecting";
-  /** Lo asigna la ventana principal: activar esta pestaña al hacer clic en su panel. */
+  /** Set by the main window: activate this tab when its pane is clicked. */
   onFocus?: () => void;
-  /** Para el atajo "R" cuando la sesión está cerrada. */
+  /** For the "R" shortcut when the session is closed. */
   private closedHint = false;
 
   constructor(public server: Server, settings: Settings, private onChange: () => void) {
@@ -67,7 +67,7 @@ export class Session {
     this.resizeObs = new ResizeObserver(() => this.fitNow());
   }
 
-  /** Coloca el terminal en la página (solo la primera vez). */
+  /** Puts the terminal on the page (first time only). */
   mount(parent: HTMLElement) {
     if (this.el.parentElement !== parent) parent.append(this.el);
     if (!this.term.element) {
@@ -78,7 +78,7 @@ export class Session {
         this.term.loadAddon(webgl);
         this.webgl = webgl;
       } catch {
-        /* sin WebGL: xterm usa su renderizador normal */
+        /* no WebGL: xterm uses its regular renderer */
       }
       this.resizeObs.observe(this.host);
     }
@@ -87,8 +87,8 @@ export class Session {
 
   fitNow() {
     if (this.host.offsetWidth > 0 && this.host.offsetHeight > 0) {
-      try { this.fit.fit(); } catch { /* aún sin medidas */ }
-      // Al volver a mostrarse (cambio de pestaña o vista dividida) hay que repintar.
+      try { this.fit.fit(); } catch { /* not measured yet */ }
+      // When shown again (tab switch or split view) it needs a repaint.
       this.webgl?.clearTextureAtlas();
       this.term.refresh(0, this.term.rows - 1);
     }
@@ -139,10 +139,10 @@ export class Session {
     } catch (err) {
       const msg = String(err);
       if (msg.includes("PASSPHRASE_REQUIRED")) {
-        const p = await promptSecret("Frase de paso", `La clave de ${this.server.name} está protegida. Escribe su frase de paso.`);
+        const p = await promptSecret("Passphrase", `The key for ${this.server.name} is protected. Enter its passphrase.`);
         if (p !== null) return this.connect({ ...secrets, passphrase: p });
       } else if (msg.includes("PASSWORD_REQUIRED")) {
-        const p = await promptSecret("Contraseña", `Contraseña de ${this.server.user}@${this.server.host}`);
+        const p = await promptSecret("Password", `Password for ${this.server.user}@${this.server.host}`);
         if (p !== null) return this.connect({ ...secrets, password: p });
       } else {
         this.note(msg, "31");
@@ -159,14 +159,14 @@ export class Session {
         break;
       case "hostKeyUnknown": {
         const ok = await confirmDialog(
-          "Servidor desconocido",
-          `Es la primera vez que te conectas a ${e.host}. Comprueba que su huella coincide con la del servidor antes de continuar.`,
+          "Unknown server",
+          `This is the first time you connect to ${e.host}. Check that its fingerprint matches the server's before continuing.`,
           e.fingerprint,
-          "Confiar y conectar",
+          "Trust and connect",
         );
         const id = this.sshId ?? (await this.pendingId);
         if (id) await api.sshTrustHost(id, ok);
-        if (!ok) this.note("Conexión cancelada: huella no aceptada.", "33");
+        if (!ok) this.note("Connection cancelled: fingerprint not accepted.", "33");
         break;
       }
       case "connected":
@@ -175,7 +175,7 @@ export class Session {
         this.term.focus();
         break;
       case "closed":
-        this.note(e.reason ?? "Sesión cerrada.", "90");
+        this.note(e.reason ?? "Session closed.", "90");
         this.markClosed();
         this.setState("closed");
         break;
@@ -190,7 +190,7 @@ export class Session {
   private markClosed() {
     this.sshId = null;
     this.closedHint = true;
-    this.term.write("\x1b[90mPulsa R para reconectar.\x1b[0m\r\n");
+    this.term.write("\x1b[90mPress R to reconnect.\x1b[0m\r\n");
   }
 
   reconnect() {

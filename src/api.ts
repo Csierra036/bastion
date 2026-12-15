@@ -1,5 +1,5 @@
-// Puente con el núcleo en Rust. `invoke` es una llamada interna del programa:
-// no usa red ni abre puertos.
+// Bridge to the Rust core. `invoke` is an in-process call:
+// it uses no network and opens no ports.
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 export type Auth = { kind: "key"; keyId: string } | { kind: "password" } | { kind: "agent" };
@@ -74,7 +74,7 @@ export const api = {
   sshTrustHost: (sessionId: string, accept: boolean) => invoke<void>("ssh_trust_host", { sessionId, accept }),
 };
 
-/** Fuentes que vienen dentro de la app (no dependen del sistema). */
+/** Fonts bundled with the app (independent of the system). */
 export const BUNDLED_FONTS: FontInfo[] = [
   { family: "Inter", monospace: false },
   { family: "JetBrains Mono", monospace: true },

@@ -1,5 +1,5 @@
-//! Bastión: núcleo de la aplicación. Todo corre en local; la interfaz llama a
-//! estas funciones con `invoke` (comunicación interna, sin red ni puertos).
+//! Bastión: the app's core. Everything runs locally; the UI calls these
+//! functions with `invoke` (in-process IPC, no network or ports).
 
 mod error;
 mod fonts;
@@ -32,7 +32,7 @@ fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
-/// Ejecuta un cambio sobre los datos, guarda en disco y devuelve el resultado.
+/// Applies a change to the data, saves it to disk and returns the result.
 fn mutate(state: &S, f: impl FnOnce(&mut Data) -> AppResult<()>) -> AppResult<Data> {
     let mut store = state.store.lock().unwrap();
     f(&mut store.data)?;
@@ -40,7 +40,7 @@ fn mutate(state: &S, f: impl FnOnce(&mut Data) -> AppResult<()>) -> AppResult<Da
     Ok(store.data.clone())
 }
 
-// ---------- Datos ----------
+// ---------- Data ----------
 
 #[tauri::command]
 fn load_data(state: S) -> Data {
@@ -50,7 +50,7 @@ fn load_data(state: S) -> Data {
 #[tauri::command]
 fn save_group(state: S, mut group: Group) -> AppResult<Data> {
     if group.name.trim().is_empty() {
-        return Err(AppError::msg("El grupo necesita un nombre"));
+        return Err(AppError::msg("The group needs a name"));
     }
     if group.id.is_empty() {
         group.id = new_id();
@@ -69,7 +69,7 @@ fn delete_group(state: S, id: String) -> AppResult<Data> {
     mutate(&state, |d| {
         if d.servers.iter().any(|s| s.group_id == id) {
             return Err(AppError::msg(
-                "Mueve o borra antes los servidores de este grupo",
+                "Move or delete the servers in this group first",
             ));
         }
         d.groups.retain(|g| g.id != id);
@@ -80,7 +80,7 @@ fn delete_group(state: S, id: String) -> AppResult<Data> {
 #[tauri::command]
 fn save_server(state: S, mut server: Server, password: Option<String>) -> AppResult<Data> {
     if server.host.trim().is_empty() || server.user.trim().is_empty() {
-        return Err(AppError::msg("Host y usuario son obligatorios"));
+        return Err(AppError::msg("Host and user are required"));
     }
     if server.id.is_empty() {
         server.id = new_id();
@@ -147,7 +147,7 @@ fn delete_key(state: S, id: String) -> AppResult<Data> {
             .iter()
             .any(|s| matches!(&s.auth, Auth::Key { key_id } if *key_id == id));
         if used {
-            return Err(AppError::msg("Hay servidores que usan esta clave"));
+            return Err(AppError::msg("Some servers use this key"));
         }
     }
     state.vault.delete(&id)?;
@@ -183,12 +183,12 @@ fn resolve(
 ) -> AppResult<Target> {
     let name = server.name.clone();
     let jump_err = |e: AppError| match (is_jump, e.to_string().as_str()) {
-        (true, "PASSPHRASE_REQUIRED") => AppError::msg(format!(
-            "El host de salto {name} necesita una frase de paso guardada"
-        )),
-        (true, "PASSWORD_REQUIRED") => AppError::msg(format!(
-            "El host de salto {name} necesita una contraseña guardada"
-        )),
+        (true, "PASSPHRASE_REQUIRED") => {
+            AppError::msg(format!("Jump host {name} needs a saved passphrase"))
+        }
+        (true, "PASSWORD_REQUIRED") => {
+            AppError::msg(format!("Jump host {name} needs a saved password"))
+        }
         _ => e,
     };
     let (key, password) = match &server.auth {
@@ -235,13 +235,13 @@ fn ssh_connect(
         let server = store
             .server(&server_id)
             .cloned()
-            .ok_or_else(|| AppError::msg("El servidor ya no existe"))?;
+            .ok_or_else(|| AppError::msg("The server no longer exists"))?;
         let jump = match &server.jump_id {
             Some(j) => Some(
                 store
                     .server(j)
                     .cloned()
-                    .ok_or_else(|| AppError::msg("El host de salto ya no existe"))?,
+                    .ok_or_else(|| AppError::msg("The jump host no longer exists"))?,
             ),
             None => None,
         };
@@ -283,7 +283,7 @@ fn ssh_resize(state: S, session_id: String, cols: u32, rows: u32) -> AppResult<(
 
 #[tauri::command]
 fn ssh_close(state: S, session_id: String) -> AppResult<()> {
-    // Si ya estaba cerrada no es un error.
+    // Already closed is not an error.
     let _ = state.sessions.send(&session_id, Cmd::Close);
     Ok(())
 }
@@ -325,5 +325,5 @@ pub fn run() {
             ssh_trust_host
         ])
         .run(tauri::generate_context!())
-        .expect("no se pudo iniciar Bastión");
+        .expect("could not start Bastión");
 }

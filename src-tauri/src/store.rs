@@ -1,5 +1,5 @@
-//! Datos de la aplicación (grupos, servidores, claves y ajustes) guardados
-//! en un archivo JSON local. Las claves privadas NO están aquí: ver `vault.rs`.
+//! App data (groups, servers, keys and settings) stored in a local JSON file.
+//! Private keys are NOT here: see `vault.rs`.
 
 use std::fs;
 use std::path::PathBuf;
@@ -13,11 +13,11 @@ use crate::error::AppResult;
 pub struct Group {
     pub id: String,
     pub name: String,
-    /// Color de la etiqueta del grupo, p. ej. "#F59E0B".
+    /// Group label color, e.g. "#F59E0B".
     pub color: String,
 }
 
-/// Método de autenticación de un servidor.
+/// How a server authenticates.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(
     tag = "kind",
@@ -25,11 +25,11 @@ pub struct Group {
     rename_all_fields = "camelCase"
 )]
 pub enum Auth {
-    /// Archivo .pem importado al almacén cifrado.
+    /// .pem file imported into the encrypted vault.
     Key { key_id: String },
-    /// Contraseña guardada en el llavero del sistema (o pedida al conectar).
+    /// Password stored in the system keyring (or asked for when connecting).
     Password,
-    /// ssh-agent (Linux) o el agente OpenSSH de Windows.
+    /// ssh-agent (Linux) or the Windows OpenSSH agent.
     Agent,
 }
 
@@ -43,7 +43,7 @@ pub struct Server {
     pub port: u16,
     pub user: String,
     pub auth: Auth,
-    /// Servidor intermedio (bastión) por el que se salta, si hay.
+    /// Intermediate server (bastion) to jump through, if any.
     #[serde(default)]
     pub jump_id: Option<String>,
     #[serde(default)]
@@ -52,7 +52,7 @@ pub struct Server {
     pub keepalive_secs: Option<u64>,
 }
 
-/// Datos públicos de una clave importada (nunca el contenido).
+/// Public details of an imported key (never its contents).
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyMeta {
@@ -130,7 +130,7 @@ impl Store {
         Ok(Self { path, data })
     }
 
-    /// Guarda de forma atómica: escribe un temporal y lo renombra.
+    /// Saves atomically: writes a temporary file and renames it.
     pub fn save(&self) -> AppResult<()> {
         let tmp = self.path.with_extension("json.tmp");
         fs::write(&tmp, serde_json::to_vec_pretty(&self.data)?)?;

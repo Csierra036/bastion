@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
 
-// Configuración recomendada por Tauri: puerto fijo y sin limpiar la consola.
+// Tauri's recommended setup: fixed port and no console clearing.
 export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
