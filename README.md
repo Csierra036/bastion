@@ -1,83 +1,83 @@
-# Bastión — gestor de conexiones SSH
+# Bastión — SSH connection manager
 
 A desktop app for **Windows, macOS and Linux** that organizes your SSH connections
 into groups and opens them in tabs, like a browser. It runs **100% locally**:
 no server, no API, no account. The only network traffic is the SSH connections
 you open yourself.
 
-Hecha con **Tauri 2**: núcleo en **Rust** y la interfaz en **TypeScript + HTML/CSS**,
-con **xterm.js** como terminal.
+Built with **Tauri 2**: a **Rust** core and a **TypeScript + HTML/CSS** UI,
+with **xterm.js** as the terminal.
 
-![Bastión con dos sesiones en vista dividida](docs/captura.png)
+![Bastión with two sessions in split view](docs/screenshot.png)
 
-## Qué hace ya
+## Features
 
-- Servidores agrupados (Producción, Staging, Cliente…), con buscador por nombre, IP, usuario o etiqueta.
-- Autenticación con **archivo .pem** (RSA de AWS, ed25519, ECDSA; con o sin frase de paso), **contraseña** o **agente SSH** (ssh-agent en Linux, agente OpenSSH en Windows).
-- **Host de salto** (jump host / bastión), igual que `ssh -J`.
-- Varias sesiones a la vez en **pestañas**: reordenar arrastrando, cerrar con la rueda del ratón, **vista dividida** con dos sesiones.
-- **Almacén cifrado de claves**: el .pem se guarda cifrado (XChaCha20-Poly1305) y la llave maestra vive en el llavero del sistema. El contenido de la clave nunca llega a la interfaz.
-- **Verificación de huella** del servidor: la primera vez se pregunta; si la huella cambia después, se bloquea la conexión.
-- **Tipografía configurable**: lista con scroll y buscador de todas las fuentes instaladas, filtro de monoespaciadas, tamaño, interlineado y grosor. Por defecto: **Inter** (interfaz) y **JetBrains Mono** (terminal), incluidas en la app.
+- Grouped servers (Production, Staging, Client…), searchable by name, IP, user or tag.
+- Authentication with a **.pem file** (AWS RSA, ed25519, ECDSA; with or without a passphrase), **password** or **SSH agent** (ssh-agent on Linux, the OpenSSH agent on Windows).
+- **Jump host** (bastion), just like `ssh -J`.
+- Several sessions at once in **tabs**: drag to reorder, middle-click to close, **split view** with two sessions.
+- **Encrypted key vault**: the .pem is stored encrypted (XChaCha20-Poly1305) and the master key lives in the system keyring. Key contents never reach the UI.
+- Server **fingerprint verification**: asked the first time; if the fingerprint changes later, the connection is blocked.
+- **Configurable typography**: a scrollable, searchable list of every installed font, a monospace filter, size, line height and weight. Defaults: **Inter** (UI) and **JetBrains Mono** (terminal), bundled with the app.
 
-## Requisitos para desarrollar
+## Development requirements
 
-Comunes: [Rust](https://rustup.rs) (estable) y [Node.js](https://nodejs.org) 20 o superior.
+Common: [Rust](https://rustup.rs) (stable) and [Node.js](https://nodejs.org) 20 or later.
 
 **Windows 10/11**
-- *Microsoft C++ Build Tools* (carga de trabajo "Desarrollo para el escritorio con C++").
-- WebView2 ya viene instalado en Windows 10 (actualizado) y 11.
+- *Microsoft C++ Build Tools* ("Desktop development with C++" workload).
+- WebView2 already ships with (up-to-date) Windows 10 and 11.
 
 **macOS 10.15 or later**
 - Xcode command line tools: `xcode-select --install`.
 - The macOS Keychain and WebKit already ship with the system.
 
-**Linux** (Debian, Ubuntu, Fedora, Arch, openSUSE y derivadas)
+**Linux** (Debian, Ubuntu, Fedora, Arch, openSUSE and derivatives)
 ```bash
-sudo scripts/install-linux-deps.sh            # añade --tests para las pruebas de integración
+sudo scripts/install-linux-deps.sh            # add --tests for the integration tests
 ```
-El script detecta la distribución e instala WebKitGTK 4.1, GTK 3, librsvg,
-appindicator, OpenSSL y dbus con su gestor de paquetes (apt, dnf, pacman o zypper).
-El CI compila y ejecuta todas las pruebas en Ubuntu, Debian, Fedora, Arch y openSUSE.
-Para el almacén de claves hace falta un llavero del sistema desbloqueado
-(GNOME Keyring o KWallet). En Ubuntu de escritorio ya viene así.
+The script detects the distribution and installs WebKitGTK 4.1, GTK 3, librsvg,
+appindicator, OpenSSL and dbus with its package manager (apt, dnf, pacman or zypper).
+CI builds and runs every test on Ubuntu, Debian, Fedora, Arch and openSUSE.
+The key vault needs an unlocked system keyring (GNOME Keyring or KWallet).
+Desktop Ubuntu already has one.
 
-## Uso
+## Usage
 
 ```bash
 npm install
-npm run tauri dev      # abre la app en modo desarrollo (recarga al guardar)
-npm run tauri build    # genera los instaladores
+npm run tauri dev      # opens the app in development mode (reloads on save)
+npm run tauri build    # builds the installers
 ```
 
-Los instaladores se crean en `src-tauri/target/release/bundle/`:
-- Windows: `.msi` y `.exe` (NSIS)
+The installers are created in `src-tauri/target/release/bundle/`:
+- Windows: `.msi` and `.exe` (NSIS)
 - macOS: `.app` and `.dmg`
-- Linux: `.deb`, `.AppImage` y `.rpm`
+- Linux: `.deb`, `.AppImage` and `.rpm`
 
-Cada sistema se compila en ese mismo sistema (el `.msi` en Windows, el `.deb` en Linux).
-Para generar ambos automáticamente puedes usar GitHub Actions con `tauri-apps/tauri-action`.
+Each system is built on that same system (the `.msi` on Windows, the `.deb` on Linux).
+To build both automatically you can use GitHub Actions with `tauri-apps/tauri-action`.
 
-## Atajos
+## Shortcuts
 
-Los atajos llevan **Shift** para no chocar con los del terminal (en bash, Ctrl+W borra una palabra y Ctrl+K borra hasta el final de la línea).
+Shortcuts use **Shift** so they don't clash with the terminal's (in bash, Ctrl+W deletes a word and Ctrl+K deletes to the end of the line).
 On **macOS**, **⌘** replaces Ctrl (⌘⇧T, ⌘⇧W…), ⌘1…⌘9 replaces Alt+1…9 and
 ⌘+click replaces Ctrl+click. Ctrl+Tab stays the same. ⌘C and ⌘V also copy and paste in the terminal.
 
-| Atajo | Acción |
+| Shortcut | Action |
 |---|---|
-| Ctrl+Shift+T | Pestaña nueva |
-| Ctrl+Shift+W | Cerrar pestaña |
-| Ctrl+Tab / Ctrl+Shift+Tab | Siguiente / anterior pestaña |
-| Alt+1 … Alt+9 | Ir a la pestaña N |
-| Ctrl+Shift+D | Vista dividida |
-| Ctrl+Shift+K | Buscar servidor |
-| Ctrl+Shift+N | Nueva conexión |
-| Ctrl+Shift+C / Ctrl+Shift+V | Copiar / pegar en el terminal |
-| Ctrl+clic en un servidor | Abrir otra sesión al mismo servidor |
-| R (sesión cerrada) | Reconectar |
+| Ctrl+Shift+T | New tab |
+| Ctrl+Shift+W | Close tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Alt+1 … Alt+9 | Go to tab N |
+| Ctrl+Shift+D | Split view |
+| Ctrl+Shift+K | Search servers |
+| Ctrl+Shift+N | New connection |
+| Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste in the terminal |
+| Ctrl+click on a server | Open another session to the same server |
+| R (closed session) | Reconnect |
 
-## Dónde se guardan los datos
+## Where data is stored
 
 | What | Linux | Windows | macOS |
 |---|---|---|---|
@@ -86,48 +86,48 @@ On **macOS**, **⌘** replaces Ctrl (⌘⇧T, ⌘⇧W…), ⌘1…⌘9 replaces 
 | Server fingerprints | `~/.local/share/dev.bastion.ssh/known_hosts` | `%APPDATA%\dev.bastion.ssh\known_hosts` | `~/Library/Application Support/dev.bastion.ssh/known_hosts` |
 | Master key, passphrases and passwords | Secret Service (GNOME Keyring / KWallet) | Credential Manager | macOS Keychain |
 
-Después de importar un .pem puedes borrar el original: Bastión conserva su propia copia cifrada.
+After importing a .pem you can delete the original: Bastión keeps its own encrypted copy.
 
-## Estructura
+## Project layout
 
 ```
-src/                     Interfaz (TypeScript)
-  main.ts                Ventana principal: pestañas, barra lateral, vista dividida, atajos
-  session.ts             Una pestaña = un terminal xterm.js conectado a una sesión SSH
-  dialogs.ts             Nueva conexión, tipografía, contraseñas y huellas
-  api.ts                 Tipos y llamadas al núcleo en Rust
-  styles.css             Estilos (tema oscuro del diseño)
-src-tauri/src/           Núcleo (Rust)
-  lib.rs                 Comandos que llama la interfaz
-  ssh.rs                 Conexión, autenticación, salto, PTY y verificación de huella (russh)
-  vault.rs               Almacén cifrado de claves + llavero del sistema
-  store.rs               Servidores, grupos y ajustes en JSON local
-  fonts.rs               Lista de fuentes instaladas (fontdb)
+src/                     UI (TypeScript)
+  main.ts                Main window: tabs, sidebar, split view, shortcuts
+  session.ts             One tab = one xterm.js terminal connected to an SSH session
+  dialogs.ts             New connection, typography, passwords and fingerprints
+  api.ts                 Types and calls into the Rust core
+  styles.css             Styles (the design's dark theme)
+src-tauri/src/           Core (Rust)
+  lib.rs                 Commands the UI calls
+  ssh.rs                 Connection, authentication, jump host, PTY and fingerprint checks (russh)
+  vault.rs               Encrypted key vault + system keyring
+  store.rs               Servers, groups and settings in local JSON
+  fonts.rs               List of installed fonts (fontdb)
 ```
 
-## Pruebas
+## Testing
 
 ```bash
-npm run lint              # TypeScript + cargo fmt + clippy (sin avisos)
-npm test                  # pruebas unitarias de Rust
+npm run lint              # TypeScript + cargo fmt + clippy (no warnings)
+npm test                  # Rust unit tests
 ```
 
-Las **pruebas de integración** se conectan a un servidor SSH real y usan el llavero
-del sistema. Hay dos scripts para prepararlas (solo Linux):
+The **integration tests** connect to a real SSH server and use the system
+keyring. Two scripts set them up (Linux only):
 
 ```bash
-sudo scripts/test-sshd.sh      # crea el usuario `tester`, las claves y un sshd en 127.0.0.1:2222
-scripts/test-integration.sh    # ejecuta las pruebas (con un llavero temporal si hace falta)
+sudo scripts/test-sshd.sh      # creates the `tester` user, the keys and an sshd on 127.0.0.1:2222
+scripts/test-integration.sh    # runs the tests (with a temporary keyring if needed)
 ```
 
-`test-sshd.sh` crea un usuario del sistema con contraseña: úsalo solo en CI o en una
-máquina virtual o contenedor desechable. El CI de GitHub lo hace en cada push.
+`test-sshd.sh` creates a system user with a password: only use it in CI or in a
+disposable virtual machine or container. GitHub CI does this on every push.
 
-Cubren: clave ed25519, .pem RSA de AWS, clave con frase de paso, contraseña
-correcta e incorrecta, host de salto, cambio de tamaño del terminal, huella
-recordada, huella rechazada, huella cambiada y el almacén cifrado.
+They cover: ed25519 key, AWS RSA .pem, key with a passphrase, correct and wrong
+password, jump host, terminal resize, remembered fingerprint, rejected
+fingerprint, changed fingerprint and the encrypted vault.
 
-## Integración continua y versiones
+## Continuous integration and releases
 
 - **`.github/workflows/ci.yml`** — on every push to `main` and every pull request:
   builds the UI, runs format and clippy checks, builds the core on **Windows, macOS and Linux**
@@ -155,15 +155,15 @@ repository secrets and pass them as `env` to the `tauri-action` step in `release
 In the repository's **Settings › Actions › General**, keep
 *Read and write permissions* enabled so the workflow can create the release.
 
-## Siguientes pasos sugeridos
+## Suggested next steps
 
-- Sacar una pestaña a una ventana nueva arrastrándola (Tauri admite varias ventanas).
-- Panel SFTP para subir y bajar archivos (`russh-sftp`).
-- Redirección de puertos (túneles `-L` / `-R`).
-- Importar servidores desde `~/.ssh/config`.
-- Autenticación de dos pasos (keyboard-interactive) y certificados de host.
-- Ligaduras en el terminal (`@xterm/addon-ligatures`) y tipografía distinta por grupo.
-- Exportar e importar la configuración para pasarla a otro equipo.
+- Drag a tab out into a new window (Tauri supports multiple windows).
+- SFTP panel to upload and download files (`russh-sftp`).
+- Port forwarding (`-L` / `-R` tunnels).
+- Import servers from `~/.ssh/config`.
+- Two-step authentication (keyboard-interactive) and host certificates.
+- Terminal ligatures (`@xterm/addon-ligatures`) and per-group typography.
+- Export and import the configuration to move it to another machine.
 
 ## License
 

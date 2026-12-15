@@ -1,4 +1,4 @@
-// Pequeño ayudante para crear elementos sin usar innerHTML con datos del usuario.
+// Small helper to create elements without using innerHTML with user data.
 type Attrs = Record<string, string | number | boolean | null | undefined | EventListener>;
 type Child = Node | string | null | undefined | false;
 
@@ -29,7 +29,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-/** Iconos de trazo usados en varias partes (SVG estático, sin datos del usuario). */
+/** Stroke icons used in several places (static SVG, no user data). */
 export function icon(name: "close" | "edit" | "chevron" | "key" | "lock" | "check" | "folder", size = 14): SVGSVGElement {
   const paths: Record<string, string> = {
     close: '<path d="M6 6l12 12M18 6L6 18"/>',

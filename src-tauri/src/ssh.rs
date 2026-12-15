@@ -1,7 +1,7 @@
-//! Sesiones SSH. Cada pestaña de la interfaz es una sesión que corre en su
-//! propia tarea asíncrona. La interfaz manda teclas y cambios de tamaño por
-//! comandos; Rust devuelve la salida del servidor por un `Channel` de Tauri
-//! (bytes sin convertir, directo a xterm.js) y los avisos por otro.
+//! SSH sessions. Each UI tab is a session running in its own async task.
+//! The UI sends keystrokes and resizes as commands; Rust returns the server's
+//! output through one Tauri `Channel` (raw bytes, straight to xterm.js) and
+//! status events through another.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -26,7 +26,7 @@ pub enum Cmd {
     Close,
 }
 
-/// Avisos que recibe la pestaña.
+/// Events the tab receives.
 #[derive(Serialize, Clone)]
 #[serde(
     tag = "type",
@@ -37,7 +37,7 @@ pub enum SshEvent {
     Status {
         message: String,
     },
-    /// Servidor desconocido: la interfaz pregunta si se confía en su huella.
+    /// Unknown server: the UI asks whether to trust its fingerprint.
     HostKeyUnknown {
         host: String,
         fingerprint: String,
@@ -57,7 +57,7 @@ struct Inner {
     host_prompts: HashMap<String, oneshot::Sender<bool>>,
 }
 
-/// Registro de sesiones abiertas, compartido entre comandos y tareas.
+/// Registry of open sessions, shared between commands and tasks.
 #[derive(Default, Clone)]
 pub struct Sessions {
     inner: Arc<Mutex<Inner>>,
@@ -69,9 +69,9 @@ impl Sessions {
         let tx = inner
             .cmds
             .get(id)
-            .ok_or_else(|| AppError::msg("La sesión ya no existe"))?;
+            .ok_or_else(|| AppError::msg("The session no longer exists"))?;
         tx.send(cmd)
-            .map_err(|_| AppError::msg("La sesión está cerrada"))
+            .map_err(|_| AppError::msg("The session is closed"))
     }
 
     pub fn answer_host(&self, id: &str, accept: bool) {
@@ -91,7 +91,7 @@ impl Sessions {
     }
 }
 
-/// Un servidor con su secreto ya preparado.
+/// A server with its secret already resolved.
 pub struct Target {
     pub server: Server,
     pub key: Option<PrivateKey>,
@@ -116,7 +116,7 @@ struct Client {
 impl client::Handler for Client {
     type Error = AppError;
 
-    /// Verifica la huella del servidor contra el known_hosts propio de Bastión.
+    /// Checks the server fingerprint against Bastión's own known_hosts.
     async fn check_server_key(
         &mut self,
         key: &PublicKeyOrCertificate,
@@ -125,7 +125,7 @@ impl client::Handler for Client {
             PublicKeyOrCertificate::PublicKey { key, .. } => key,
             PublicKeyOrCertificate::Certificate(_) => {
                 return Err(AppError::msg(
-                    "Los certificados de host aún no están soportados",
+                    "Host certificates (CA-signed host keys) are not supported yet",
                 ))
             }
         };
@@ -150,8 +150,8 @@ impl client::Handler for Client {
                 Ok(accept)
             }
             Err(russh::keys::Error::KeyChanged { line }) => Err(AppError::msg(format!(
-                "¡La huella de {} ha cambiado! Puede ser un ataque o una reinstalación del servidor. \
-                 Conexión bloqueada (línea {line} del known_hosts de Bastión).",
+                "The fingerprint of {} has changed! This may be an attack or a reinstalled server. \
+                 Connection blocked (line {line} of Bastión's known_hosts).",
                 self.host
             ))),
             Err(e) => Err(e.into()),
@@ -159,7 +159,7 @@ impl client::Handler for Client {
     }
 }
 
-/// Lanza la sesión en segundo plano. Devuelve enseguida.
+/// Starts the session in the background. Returns immediately.
 pub fn spawn(
     sessions: Sessions,
     id: String,
@@ -212,10 +212,10 @@ async fn run(
         let _ = events.send(SshEvent::Status { message: m });
     };
 
-    // 1. Host de salto (opcional)
+    // 1. Jump host (optional)
     let jump = match &plan.jump {
         Some(j) => {
-            status(format!("Conectando al host de salto {} …", j.server.name));
+            status(format!("Connecting to jump host {} …", j.server.name));
             let mut h = client::connect(
                 cfg.clone(),
                 (j.server.host.as_str(), j.server.port),
@@ -228,10 +228,10 @@ async fn run(
         None => None,
     };
 
-    // 2. Servidor destino, directo o a través del salto
+    // 2. Target server, directly or through the jump host
     let t = &plan.target;
     status(format!(
-        "Conectando a {}:{} …",
+        "Connecting to {}:{} …",
         t.server.host, t.server.port
     ));
     let mut h = match &jump {
@@ -250,7 +250,7 @@ async fn run(
     };
     authenticate(&mut h, t).await?;
 
-    // 3. Terminal interactivo
+    // 3. Interactive terminal
     let mut channel = h.channel_open_session().await?;
     channel
         .request_pty(false, "xterm-256color", cols, rows, 0, 0, &[])
@@ -269,11 +269,11 @@ async fn run(
             msg = channel.wait() => match msg {
                 Some(ChannelMsg::Data { data: d }) | Some(ChannelMsg::ExtendedData { data: d, .. }) => {
                     if data.send(InvokeResponseBody::Raw(d.to_vec())).is_err() {
-                        break; // la ventana se cerró
+                        break; // the window was closed
                     }
                 }
                 Some(ChannelMsg::ExitStatus { exit_status }) => {
-                    reason = Some(format!("La sesión terminó (código {exit_status})"));
+                    reason = Some(format!("The session ended (code {exit_status})"));
                 }
                 Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
                 _ => {}
@@ -281,9 +281,9 @@ async fn run(
         }
     }
 
-    let _ = h.disconnect(Disconnect::ByApplication, "", "es").await;
+    let _ = h.disconnect(Disconnect::ByApplication, "", "en").await;
     if let Some(j) = jump {
-        let _ = j.disconnect(Disconnect::ByApplication, "", "es").await;
+        let _ = j.disconnect(Disconnect::ByApplication, "", "en").await;
     }
     Ok(reason)
 }
@@ -295,7 +295,7 @@ async fn authenticate(h: &mut Handle<Client>, t: &Target) -> AppResult<()> {
             let key = t
                 .key
                 .clone()
-                .ok_or_else(|| AppError::msg("Falta la clave"))?;
+                .ok_or_else(|| AppError::msg("The key is missing"))?;
             let hash = h.best_supported_rsa_hash().await?.flatten();
             h.authenticate_publickey(
                 user.clone(),
@@ -317,7 +317,7 @@ async fn authenticate(h: &mut Handle<Client>, t: &Target) -> AppResult<()> {
         Ok(())
     } else {
         Err(AppError::msg(format!(
-            "{} rechazó la autenticación de {user}",
+            "{} rejected authentication for {user}",
             t.server.name
         )))
     }
@@ -327,21 +327,21 @@ async fn authenticate(h: &mut Handle<Client>, t: &Target) -> AppResult<()> {
 async fn agent() -> AppResult<AgentClient<tokio::net::UnixStream>> {
     AgentClient::connect_env()
         .await
-        .map_err(|e| AppError::msg(format!("No se encontró ssh-agent ({e})")))
+        .map_err(|e| AppError::msg(format!("ssh-agent not found ({e})")))
 }
 
 #[cfg(windows)]
 async fn agent() -> AppResult<AgentClient<tokio::net::windows::named_pipe::NamedPipeClient>> {
     AgentClient::connect_named_pipe(r"\\.\pipe\openssh-ssh-agent")
         .await
-        .map_err(|e| AppError::msg(format!("No se encontró el agente OpenSSH de Windows ({e})")))
+        .map_err(|e| AppError::msg(format!("Windows OpenSSH agent not found ({e})")))
 }
 
 async fn agent_auth(h: &mut Handle<Client>, user: &str) -> AppResult<bool> {
     let mut agent = agent().await?;
     let identities = agent.request_identities().await?;
     if identities.is_empty() {
-        return Err(AppError::msg("El agente SSH no tiene claves cargadas"));
+        return Err(AppError::msg("The SSH agent has no keys loaded"));
     }
     let hash = h.best_supported_rsa_hash().await?.flatten();
     for identity in identities {
@@ -352,15 +352,15 @@ async fn agent_auth(h: &mut Handle<Client>, user: &str) -> AppResult<bool> {
         {
             Ok(r) if r.success() => return Ok(true),
             Ok(_) => continue,
-            Err(e) => return Err(AppError::msg(format!("El agente no pudo firmar: {e:?}"))),
+            Err(e) => return Err(AppError::msg(format!("The agent could not sign: {e:?}"))),
         }
     }
     Ok(false)
 }
 
-// Pruebas contra un servidor SSH real. `scripts/test-sshd.sh` lo prepara y
-// `scripts/test-integration.sh` las ejecuta (ver README, sección Pruebas).
-// Variables: BASTION_TEST_DIR (claves), BASTION_TEST_USER, BASTION_TEST_PASSWORD.
+// Tests against a real SSH server. `scripts/test-sshd.sh` sets it up and
+// `scripts/test-integration.sh` runs them (see README, Testing section).
+// Variables: BASTION_TEST_DIR (keys), BASTION_TEST_USER, BASTION_TEST_PASSWORD.
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -376,7 +376,7 @@ mod tests {
     }
 
     fn test_password() -> String {
-        std::env::var("BASTION_TEST_PASSWORD").unwrap_or_else(|_| "Clave-de-prueba-1".into())
+        std::env::var("BASTION_TEST_PASSWORD").unwrap_or_else(|_| "Test-password-1".into())
     }
 
     fn server(id: &str, auth: Auth, jump: Option<&str>) -> Server {
@@ -418,11 +418,11 @@ mod tests {
         events: Vec<String>,
     }
 
-    /// Conecta, ejecuta `echo` y sale. Acepta la huella si se pregunta.
+    /// Connects, runs `echo` and exits. Accepts the fingerprint if asked.
     fn run_session(plan: ConnectPlan, trust: bool) -> Run {
         tauri::async_runtime::block_on(async move {
             let sessions = Sessions::default();
-            let id = "prueba".to_string();
+            let id = "test".to_string();
             let out = Arc::new(StdMutex::new(Vec::<u8>::new()));
             let evs = Arc::new(StdMutex::new(Vec::<String>::new()));
 
@@ -475,12 +475,12 @@ mod tests {
                     .unwrap();
                 assert!(
                     wait("BASTION_42", false).await,
-                    "no llegó la salida del comando"
+                    "the command output never arrived"
                 );
                 sessions.send(&id, Cmd::Data(b"exit\n".to_vec())).unwrap();
-                assert!(wait("\"closed\"", true).await, "la sesión no se cerró");
+                assert!(wait("\"closed\"", true).await, "the session did not close");
             } else {
-                // Sin conexión: esperar el error final.
+                // Not connected: wait for the final error.
                 wait("\"error\"", true).await;
             }
             let output = String::from_utf8_lossy(&out.lock().unwrap()).to_string();
@@ -499,7 +499,7 @@ mod tests {
 
     #[test]
     #[ignore]
-    fn clave_ed25519_y_huella_recordada() {
+    fn ed25519_key_and_remembered_fingerprint() {
         let kh = dir().join("kh_ed25519");
         let _ = std::fs::remove_file(&kh);
         let r = run_session(plan(key_target("ed", "ed25519", None), None, &kh), true);
@@ -511,10 +511,10 @@ mod tests {
         assert!(r.output.contains("BASTION_42"));
         assert!(
             r.output.contains("40 120"),
-            "el cambio de tamaño no llegó: {}",
+            "the resize never arrived: {}",
             r.output
         );
-        // Segunda vez: la huella ya está guardada, no se pregunta.
+        // Second time: the fingerprint is already saved, so nothing is asked.
         let r2 = run_session(plan(key_target("ed", "ed25519", None), None, &kh), true);
         assert!(
             !r2.events.iter().any(|e| e.contains("hostKeyUnknown")),
@@ -526,7 +526,7 @@ mod tests {
 
     #[test]
     #[ignore]
-    fn pem_rsa_de_aws() {
+    fn aws_rsa_pem() {
         let kh = dir().join("kh_rsa");
         let r = run_session(plan(key_target("aws", "aws.pem", None), None, &kh), true);
         assert!(r.output.contains("BASTION_42"), "{:?}", r.events);
@@ -534,8 +534,8 @@ mod tests {
 
     #[test]
     #[ignore]
-    fn clave_con_frase_de_paso() {
-        let pem = std::fs::read_to_string(dir().join("protegida")).unwrap();
+    fn key_with_passphrase() {
+        let pem = std::fs::read_to_string(dir().join("protected")).unwrap();
         assert!(matches!(
             russh::keys::decode_secret_key(&pem, None),
             Err(russh::keys::Error::KeyIsEncrypted)
@@ -543,7 +543,7 @@ mod tests {
         let kh = dir().join("kh_prot");
         let r = run_session(
             plan(
-                key_target("p", "protegida", Some("frase secreta")),
+                key_target("p", "protected", Some("secret passphrase")),
                 None,
                 &kh,
             ),
@@ -554,7 +554,7 @@ mod tests {
 
     #[test]
     #[ignore]
-    fn contrasena() {
+    fn password() {
         let kh = dir().join("kh_pass");
         let t = Target {
             server: server("pw", Auth::Password, None),
@@ -564,16 +564,16 @@ mod tests {
         let r = run_session(plan(t, None, &kh), true);
         assert!(r.output.contains("BASTION_42"), "{:?}", r.events);
 
-        let mal = Target {
+        let wrong = Target {
             server: server("pw", Auth::Password, None),
             key: None,
-            password: Some("incorrecta".into()),
+            password: Some("wrong".into()),
         };
-        let r = run_session(plan(mal, None, &kh), true);
+        let r = run_session(plan(wrong, None, &kh), true);
         assert!(
             r.events
                 .iter()
-                .any(|e| e.contains("rechazó la autenticación")),
+                .any(|e| e.contains("rejected authentication")),
             "{:?}",
             r.events
         );
@@ -581,14 +581,14 @@ mod tests {
 
     #[test]
     #[ignore]
-    fn host_de_salto() {
+    fn jump_host() {
         let kh = dir().join("kh_jump");
         let jump = key_target("bastion", "ed25519", None);
-        let mut target = key_target("interno", "aws.pem", None);
+        let mut target = key_target("internal", "aws.pem", None);
         target.server.jump_id = Some("bastion".into());
         let r = run_session(plan(target, Some(jump), &kh), true);
         assert!(
-            r.events.iter().any(|e| e.contains("host de salto")),
+            r.events.iter().any(|e| e.contains("jump host")),
             "{:?}",
             r.events
         );
@@ -597,8 +597,8 @@ mod tests {
 
     #[test]
     #[ignore]
-    fn huella_rechazada_o_cambiada() {
-        // Rechazada por el usuario
+    fn fingerprint_rejected_or_changed() {
+        // Rejected by the user
         let kh = dir().join("kh_reject");
         let _ = std::fs::remove_file(&kh);
         let r = run_session(plan(key_target("ed", "ed25519", None), None, &kh), false);
@@ -609,13 +609,13 @@ mod tests {
         );
         assert!(!r.output.contains("BASTION_42"));
 
-        // Huella distinta a la guardada: se bloquea sin preguntar
+        // Fingerprint differs from the saved one: blocked without asking
         let kh = dir().join("kh_changed");
-        let otra = key("ed25519", None).public_key().to_openssh().unwrap();
-        std::fs::write(&kh, format!("[127.0.0.1]:2222 {otra}\n")).unwrap();
+        let other = key("ed25519", None).public_key().to_openssh().unwrap();
+        std::fs::write(&kh, format!("[127.0.0.1]:2222 {other}\n")).unwrap();
         let r = run_session(plan(key_target("ed", "ed25519", None), None, &kh), true);
         assert!(
-            r.events.iter().any(|e| e.contains("ha cambiado")),
+            r.events.iter().any(|e| e.contains("has changed")),
             "{:?}",
             r.events
         );

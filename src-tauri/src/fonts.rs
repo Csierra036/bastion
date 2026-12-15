@@ -1,4 +1,4 @@
-//! Lista de fuentes instaladas en el sistema (Windows y Linux).
+//! Lists the fonts installed on the system (Windows and Linux).
 
 use std::collections::BTreeMap;
 
@@ -11,8 +11,8 @@ pub struct FontInfo {
     pub monospace: bool,
 }
 
-/// Recorre las fuentes del sistema y devuelve una entrada por familia,
-/// ordenada alfabéticamente, indicando si es monoespaciada.
+/// Walks the system fonts and returns one entry per family, sorted
+/// alphabetically, saying whether it is monospaced.
 pub fn system_fonts() -> Vec<FontInfo> {
     let mut db = fontdb::Database::new();
     db.load_system_fonts();

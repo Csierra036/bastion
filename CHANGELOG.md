@@ -1,17 +1,17 @@
-# Cambios
+# Changelog
 
-## 0.1.1 — 2026-12-14
+## 0.1.1 — December 14, 2026
 
 - Linux: fix the grey (blank) window with the proprietary NVIDIA driver by turning off WebKitGTK's DMA-BUF renderer when that driver is loaded.
 
-## 0.1.0 — 14 de diciembre de 2026
+## 0.1.0 — December 14, 2026
 
-Primera versión.
+First release.
 
-- Servidores agrupados con buscador, colores y etiquetas.
-- Autenticación con archivo .pem (RSA, ed25519, ECDSA, con o sin frase de paso), contraseña o agente SSH.
-- Host de salto (`ssh -J`).
-- Sesiones en pestañas: reordenar arrastrando, cerrar con la rueda, vista dividida.
-- Almacén cifrado de claves con la llave maestra en el llavero del sistema.
-- Verificación de la huella del servidor (known_hosts propio).
-- Tipografía configurable con lista de fuentes del sistema; Inter y JetBrains Mono por defecto.
+- Grouped servers with search, colors and tags.
+- Authentication with a .pem file (RSA, ed25519, ECDSA, with or without a passphrase), password or SSH agent.
+- Jump host (`ssh -J`).
+- Tabbed sessions: drag to reorder, middle-click to close, split view.
+- Encrypted key vault with the master key in the system keyring.
+- Server fingerprint verification (Bastión's own known_hosts).
+- Configurable typography with a list of system fonts; Inter and JetBrains Mono by default.

@@ -1,11 +1,11 @@
-//! Almacén cifrado de claves privadas.
+//! Encrypted vault for private keys.
 //!
-//! - Cada .pem se guarda cifrado (XChaCha20-Poly1305) en `<datos>/keys/<id>.key`.
-//! - La llave maestra (32 bytes) vive en el llavero del sistema:
-//!   Administrador de credenciales en Windows, Secret Service en Linux.
-//!   Se usa una llave maestra porque el Administrador de credenciales de Windows
-//!   no admite secretos de más de 2.560 bytes y una clave RSA 4096 los supera.
-//! - Las frases de paso y contraseñas también van al llavero del sistema.
+//! - Each .pem is stored encrypted (XChaCha20-Poly1305) in `<data>/keys/<id>.key`.
+//! - The master key (32 bytes) lives in the system keyring:
+//!   Credential Manager on Windows, Secret Service on Linux.
+//!   A master key is used because the Windows Credential Manager does not
+//!   accept secrets larger than 2,560 bytes, and an RSA 4096 key exceeds that.
+//! - Passphrases and passwords also go into the system keyring.
 
 use std::fs;
 use std::path::PathBuf;
@@ -28,7 +28,7 @@ fn entry(name: &str) -> AppResult<keyring::Entry> {
     Ok(keyring::Entry::new(SERVICE, name)?)
 }
 
-/// Lee un secreto del llavero; `None` si no existe.
+/// Reads a secret from the keyring; `None` if it does not exist.
 fn get_secret(name: &str) -> AppResult<Option<String>> {
     match entry(name)?.get_password() {
         Ok(v) => Ok(Some(v)),
@@ -55,7 +55,7 @@ impl Vault {
         let e = entry("vault-master-key")?;
         let key_bytes = match e.get_secret() {
             Ok(k) if k.len() == 32 => k,
-            Ok(_) => return Err(AppError::msg("La llave maestra del almacén está dañada")),
+            Ok(_) => return Err(AppError::msg("The vault master key is corrupted")),
             Err(keyring::Error::NoEntry) => {
                 let k = XChaCha20Poly1305::generate_key(&mut OsRng);
                 e.set_secret(k.as_slice())?;
@@ -70,7 +70,7 @@ impl Vault {
         self.dir.join(format!("{id}.key"))
     }
 
-    /// Importa un archivo .pem: lo valida, lo cifra y devuelve sus datos públicos.
+    /// Imports a .pem file: validates it, encrypts it and returns its public details.
     pub fn import(
         &self,
         id: &str,
@@ -82,7 +82,7 @@ impl Vault {
         let pem = fs::read_to_string(pem_path)?;
         let key = decode_secret_key(&pem, passphrase).map_err(|e| match e {
             russh::keys::Error::KeyIsEncrypted => {
-                AppError::msg("La clave está protegida: escribe su frase de paso")
+                AppError::msg("The key is protected: enter its passphrase")
             }
             other => other.into(),
         })?;
@@ -91,7 +91,7 @@ impl Vault {
         let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
         let sealed = cipher
             .encrypt(&nonce, pem.as_bytes())
-            .map_err(|_| AppError::msg("No se pudo cifrar la clave"))?;
+            .map_err(|_| AppError::msg("Could not encrypt the key"))?;
         let mut out = nonce.to_vec();
         out.extend_from_slice(&sealed);
         fs::write(self.file(id), out)?;
@@ -110,19 +110,19 @@ impl Vault {
         })
     }
 
-    /// Descifra una clave para usarla al conectar. Nunca sale de Rust.
+    /// Decrypts a key to use it when connecting. It never leaves Rust.
     pub fn load(&self, id: &str, passphrase: Option<&str>) -> AppResult<PrivateKey> {
         let raw = fs::read(self.file(id))
-            .map_err(|_| AppError::msg("La clave ya no está en el almacén"))?;
+            .map_err(|_| AppError::msg("The key is no longer in the vault"))?;
         if raw.len() <= NONCE_LEN {
-            return Err(AppError::msg("Archivo de clave dañado"));
+            return Err(AppError::msg("Corrupted key file"));
         }
         let (nonce, sealed) = raw.split_at(NONCE_LEN);
         let pem = self
             .cipher()?
             .decrypt(XNonce::from_slice(nonce), sealed)
-            .map_err(|_| AppError::msg("No se pudo descifrar la clave"))?;
-        let pem = String::from_utf8(pem).map_err(|_| AppError::msg("Clave no válida"))?;
+            .map_err(|_| AppError::msg("Could not decrypt the key"))?;
+        let pem = String::from_utf8(pem).map_err(|_| AppError::msg("Invalid key"))?;
 
         let saved = get_secret(&format!("key-pass:{id}"))?;
         let pass = passphrase.map(str::to_owned).or(saved);
@@ -153,21 +153,21 @@ impl Vault {
     }
 }
 
-// Prueba con el llavero real del sistema:
-//   BASTION_TEST_DIR=/ruta/con/claves cargo test vault -- --ignored
+// Test against the real system keyring:
+//   BASTION_TEST_DIR=/path/to/keys cargo test vault -- --ignored
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     #[ignore]
-    fn importar_cifrar_y_recuperar() {
+    fn import_encrypt_and_load() {
         let keys = PathBuf::from(std::env::var("BASTION_TEST_DIR").unwrap());
         let data = std::env::temp_dir().join("bastion-vault-test");
         let _ = fs::remove_dir_all(&data);
         let v = Vault::new(data.clone()).unwrap();
 
-        // .pem de AWS sin frase de paso
+        // AWS .pem without a passphrase
         let meta = v
             .import(
                 "k1",
@@ -181,7 +181,7 @@ mod tests {
         let on_disk = fs::read(data.join("keys/k1.key")).unwrap();
         assert!(
             !String::from_utf8_lossy(&on_disk).contains("PRIVATE KEY"),
-            "la clave quedó sin cifrar"
+            "the key was left unencrypted"
         );
         let original =
             decode_secret_key(&fs::read_to_string(keys.join("aws.pem")).unwrap(), None).unwrap();
@@ -190,28 +190,29 @@ mod tests {
             original.public_key()
         );
 
-        // Clave protegida: sin frase falla con aviso claro; recordada en el llavero funciona
-        let path = keys.join("protegida");
+        // Protected key: without a passphrase it fails with a clear message;
+        // remembered in the keyring, it works
+        let path = keys.join("protected");
         let err = v
             .import("k2", "p", path.to_str().unwrap(), None, false)
             .unwrap_err();
-        assert!(err.to_string().contains("frase de paso"));
+        assert!(err.to_string().contains("passphrase"));
         v.import(
             "k2",
             "p",
             path.to_str().unwrap(),
-            Some("frase secreta"),
+            Some("secret passphrase"),
             true,
         )
         .unwrap();
-        assert!(v.load("k2", None).is_ok(), "no usó la frase guardada");
+        assert!(v.load("k2", None).is_ok(), "did not use the saved passphrase");
 
-        // Sin recordar la frase: se pide al conectar
+        // Passphrase not remembered: it is asked for when connecting
         v.import(
             "k3",
             "p",
             path.to_str().unwrap(),
-            Some("frase secreta"),
+            Some("secret passphrase"),
             false,
         )
         .unwrap();
@@ -219,11 +220,11 @@ mod tests {
             v.load("k3", None).unwrap_err().to_string(),
             "PASSPHRASE_REQUIRED"
         );
-        assert!(v.load("k3", Some("frase secreta")).is_ok());
+        assert!(v.load("k3", Some("secret passphrase")).is_ok());
 
-        // Contraseñas de servidor
-        v.set_server_password("s1", "hola").unwrap();
-        assert_eq!(v.server_password("s1").unwrap().as_deref(), Some("hola"));
+        // Server passwords
+        v.set_server_password("s1", "hello").unwrap();
+        assert_eq!(v.server_password("s1").unwrap().as_deref(), Some("hello"));
         v.delete_server_password("s1").unwrap();
         assert_eq!(v.server_password("s1").unwrap(), None);
 

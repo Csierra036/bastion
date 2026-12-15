@@ -22,13 +22,13 @@ const state = {
   split: false,
   query: "",
   collapsed: new Set<string>(),
-  recent: [] as string[], // ids de servidores, el más reciente primero
+  recent: [] as string[], // server ids, most recent first
 };
 
 const $ = (id: string) => document.getElementById(id)!;
 const win = getCurrentWindow();
 
-// ---------- Utilidades ----------
+// ---------- Helpers ----------
 
 const groupOf = (s: Server): Group | undefined => state.data.groups.find((g) => g.id === s.groupId);
 const colorOf = (s: Server) => groupOf(s)?.color ?? "#9AA3B2";
@@ -53,7 +53,7 @@ function matches(s: Server, q: string) {
   return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
 }
 
-// ---------- Acciones ----------
+// ---------- Actions ----------
 
 async function openServer(server: Server, forceNew = false) {
   const existing = state.sessions.find((s) => s.server.id === server.id);
@@ -80,7 +80,7 @@ async function closeTab(tabId: string) {
   if (i < 0) return;
   const sess = state.sessions[i];
   if (sess.state === "connected" &&
-      !(await confirmDialog("Cerrar sesión", `¿Cerrar la sesión abierta en ${sess.server.name}?`, null, "Cerrar"))) return;
+      !(await confirmDialog("Close session", `Close the open session on ${sess.server.name}?`, null, "Close"))) return;
   sess.dispose();
   state.sessions.splice(i, 1);
   if (state.active === tabId) {
@@ -101,7 +101,7 @@ function cycleTabs(dir: 1 | -1) {
 async function newConnection(editing: Server | null = null) {
   const d = await serverDialog(state.data, editing);
   if (!d) return;
-  // Si se borró un servidor con pestañas abiertas, se cierran.
+  // If a server with open tabs was deleted, close those tabs.
   for (const s of [...state.sessions]) {
     const updated = d.servers.find((x) => x.id === s.server.id);
     if (!updated) { s.dispose(); state.sessions = state.sessions.filter((x) => x !== s); }
@@ -116,7 +116,7 @@ async function openSettings() {
   if (d) setData(d);
 }
 
-// ---------- Pintado ----------
+// ---------- Rendering ----------
 
 function renderAll() {
   renderSidebar();
@@ -124,7 +124,7 @@ function renderAll() {
   renderChrome();
 }
 
-/** Pestañas, barra de dirección y barra de estado (cambian con el estado de conexión). */
+/** Tabs, address bar and status bar (they change with the connection state). */
 function renderChrome() {
   renderTabs();
   renderAddress();
@@ -145,11 +145,11 @@ function renderTabs() {
       h("button", { class: "tab-main", onclick: () => activate(s.tabId) },
         h("span", { class: "dot", style: `background:${colorOf(s.server)}` }),
         h("span", { class: "tab-name" }, s.server.name),
-        s.state === "connecting" ? h("span", { class: "spinner", "aria-label": "Conectando" }) : null,
-        s.state === "closed" || s.state === "error" ? h("span", { class: "tab-off" }, "desconectada") : null),
-      h("button", { class: "tab-close", "aria-label": `Cerrar ${s.server.name}`, onclick: () => closeTab(s.tabId) }, icon("close", 12)),
+        s.state === "connecting" ? h("span", { class: "spinner", "aria-label": "Connecting" }) : null,
+        s.state === "closed" || s.state === "error" ? h("span", { class: "tab-off" }, "disconnected") : null),
+      h("button", { class: "tab-close", "aria-label": `Close ${s.server.name}`, onclick: () => closeTab(s.tabId) }, icon("close", 12)),
     );
-    // Clic con la rueda cierra; arrastrar reordena.
+    // Middle click closes; dragging reorders.
     tab.addEventListener("auxclick", (e) => { if (e.button === 1) closeTab(s.tabId); });
     tab.addEventListener("dragstart", (e) => { dragTab = s.tabId; e.dataTransfer?.setData("text/plain", s.tabId); tab.classList.add("dragging"); });
     tab.addEventListener("dragend", () => { dragTab = null; renderTabs(); });
@@ -172,11 +172,11 @@ function renderAddress() {
   const s = active();
   const el = $("address");
   if (!s) {
-    el.replaceChildren(h("span", { class: "muted" }, "Pestaña nueva — elige un servidor"));
+    el.replaceChildren(h("span", { class: "muted" }, "New tab — choose a server"));
   } else {
     const jump = s.server.jumpId ? state.data.servers.find((x) => x.id === s.server.jumpId) : null;
     const key = s.server.auth.kind === "key" ? state.data.keys.find((k) => s.server.auth.kind === "key" && k.id === s.server.auth.keyId) : null;
-    const authLabel = key ? `Clave · ${key.name}` : s.server.auth.kind === "password" ? "Contraseña" : s.server.auth.kind === "agent" ? "Agente SSH" : "Clave";
+    const authLabel = key ? `Key · ${key.name}` : s.server.auth.kind === "password" ? "Password" : s.server.auth.kind === "agent" ? "SSH agent" : "Key";
     el.replaceChildren(
       h("span", { class: `lock ${s.state}` }, icon("lock")),
       h("span", { class: "cmd" }, `ssh ${s.server.user}@${s.server.host}${s.server.port !== 22 ? ` -p ${s.server.port}` : ""}${jump ? ` -J ${jump.name}` : ""}`),
@@ -197,7 +197,7 @@ function renderStatus() {
   const n = state.sessions.filter((s) => s.state === "connected").length;
   const s = active();
   $("statusbar").replaceChildren(
-    h("span", { class: n ? "ok" : "" }, `● ${n} ${n === 1 ? "sesión conectada" : "sesiones conectadas"}`),
+    h("span", { class: n ? "ok" : "" }, `● ${n} ${n === 1 ? "session connected" : "sessions connected"}`),
     h("span", {}, s ? `${s.server.name} · ${s.size}` : ""),
     h("span", { class: "grow" }),
     h("span", {}, `${shortcut("Shift", "T")} new tab · ${isMac ? "⌃⇥" : "Ctrl+Tab"} switch · ${shortcut("Shift", "W")} close · ${shortcut("Shift", "C")}/V copy and paste`),
@@ -228,30 +228,30 @@ function renderSidebar() {
             h("span", { class: "dot status" }),
             h("span", { class: "srv-text" },
               h("span", { class: "srv-name" }, s.name),
-              h("span", { class: "srv-sub" }, `${s.user}@${s.host}${s.jumpId ? " · salto" : ""}`))),
-          h("button", { class: "icon-btn srv-edit", "aria-label": `Editar ${s.name}`, onclick: () => newConnection(s) }, icon("edit", 13)),
+              h("span", { class: "srv-sub" }, `${s.user}@${s.host}${s.jumpId ? " · jump" : ""}`))),
+          h("button", { class: "icon-btn srv-edit", "aria-label": `Edit ${s.name}`, onclick: () => newConnection(s) }, icon("edit", 13)),
         ))) : null,
     ));
   }
   if (!state.data.servers.length) {
-    nodes.push(h("p", { class: "muted pad" }, "Aún no tienes servidores. Pulsa «Nueva conexión» para añadir el primero."));
+    nodes.push(h("p", { class: "muted pad" }, "No servers yet. Click “New connection” to add the first one."));
   } else if (q && !nodes.length) {
-    nodes.push(h("p", { class: "muted pad" }, "Ningún servidor coincide con la búsqueda."));
+    nodes.push(h("p", { class: "muted pad" }, "No server matches the search."));
   }
   groups.replaceChildren(...nodes);
   const k = state.data.keys.length;
-  $("vault-info").replaceChildren(icon("key", 15), h("span", {}, `Almacén de claves · ${k} ${k === 1 ? "archivo .pem cifrado" : "archivos .pem cifrados"}`));
+  $("vault-info").replaceChildren(icon("key", 15), h("span", {}, `Key vault · ${k} encrypted .pem ${k === 1 ? "file" : "files"}`));
   renderSidebarDots();
 }
 
-/** Punto de estado junto a cada servidor: verde conectado, ámbar conectando. */
+/** Status dot next to each server: green connected, amber connecting. */
 function renderSidebarDots() {
   document.querySelectorAll<HTMLElement>(".srv-main").forEach((b) => {
     const sess = state.sessions.filter((s) => s.server.id === b.dataset.server);
     const dot = b.querySelector(".status") as HTMLElement;
     const st = sess.some((s) => s.state === "connected") ? "connected" : sess.some((s) => s.state === "connecting") ? "connecting" : "idle";
     dot.dataset.state = st;
-    dot.setAttribute("aria-label", st === "connected" ? "Conectado" : st === "connecting" ? "Conectando" : "Sin sesión");
+    dot.setAttribute("aria-label", st === "connected" ? "Connected" : st === "connecting" ? "Connecting" : "No session");
   });
 }
 
@@ -263,11 +263,11 @@ function homeView(): HTMLElement {
       h("span", { class: "card-name" }, s.name),
       h("span", { class: "card-sub" }, `${s.user}@${s.host}`)));
   return h("div", { class: "home" },
-    h("h1", {}, state.data.servers.length ? "¿A dónde te conectas?" : "Bienvenido a Bastión"),
+    h("h1", {}, state.data.servers.length ? "Where are you connecting to?" : "Welcome to Bastión"),
     state.data.servers.length
-      ? h("section", { class: "stack" }, h("h2", { class: "label" }, recent.length ? "Recientes" : "Servidores"), h("div", { class: "cards" }, cards))
-      : h("p", { class: "muted" }, "Guarda tu primer servidor con su archivo .pem y ábrelo en una pestaña."),
-    h("button", { class: "btn primary", onclick: () => newConnection() }, "Nueva conexión"),
+      ? h("section", { class: "stack" }, h("h2", { class: "label" }, recent.length ? "Recent" : "Servers"), h("div", { class: "cards" }, cards))
+      : h("p", { class: "muted" }, "Save your first server with its .pem file and open it in a tab."),
+    h("button", { class: "btn primary", onclick: () => newConnection() }, "New connection"),
   );
 }
 
@@ -282,11 +282,11 @@ function renderPanes() {
     return;
   }
   panes.querySelector(".home")?.remove();
-  // En vista dividida se muestra la pestaña activa junto a la anterior usada.
+  // In split view the active tab is shown next to the previously used one.
   const other = state.split ? state.sessions.find((x) => x !== s) ?? null : null;
   panes.className = other ? "panes split" : "panes";
   for (const x of state.sessions) {
-    // Las pestañas ocultas siguen en la página (invisibles) para no perder su lienzo.
+    // Hidden tabs stay on the page (invisible) so they keep their canvas.
     const visible = x === s || x === other;
     x.mount(panes);
     x.el.classList.toggle("off", !visible);
@@ -296,7 +296,7 @@ function renderPanes() {
   requestAnimationFrame(() => { s.fitNow(); other?.fitNow(); });
 }
 
-// ---------- Eventos ----------
+// ---------- Events ----------
 
 function bind() {
   $("search").addEventListener("input", (e) => { state.query = (e.target as HTMLInputElement).value; renderSidebar(); });
@@ -331,7 +331,7 @@ function bind() {
   $("btn-split").title = `Show two sessions at once (${shortcut("Shift", "D")})`;
   $("search-kbd").textContent = shortcut("Shift", "K");
 
-  // Atajos con Shift para no chocar con los del terminal (Ctrl+W, Ctrl+T, Ctrl+K en bash).
+  // Shortcuts use Shift so they don't clash with the terminal's (Ctrl+W, Ctrl+T, Ctrl+K in bash).
   document.addEventListener("keydown", (e) => {
     if (document.querySelector(".backdrop")) return;
     const k = e.key.toLowerCase();
@@ -362,7 +362,7 @@ async function main() {
   try {
     setData(await api.load());
   } catch (e) {
-    alertError(`No se pudieron cargar los datos: ${e}`);
+    alertError(`Could not load the data: ${e}`);
   }
 }
 

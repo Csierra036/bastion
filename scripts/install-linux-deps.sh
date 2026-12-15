@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Instala lo necesario para compilar Bastión en Linux, según la distribución.
-# Sirve para desarrollar y lo usa el CI para probar en varias distribuciones.
+# Installs what is needed to build Bastión on Linux, depending on the distribution.
+# Useful for development; CI uses it to test on several distributions.
 #
-# Uso:  sudo scripts/install-linux-deps.sh [--tests]
-#   --tests  añade lo que piden las pruebas de integración
-#            (servidor SSH, gnome-keyring y dbus).
+# Usage:  sudo scripts/install-linux-deps.sh [--tests]
+#   --tests  adds what the integration tests need
+#            (SSH server, gnome-keyring and dbus).
 set -euo pipefail
 
 TESTS=0
 [[ "${1:-}" == "--tests" ]] && TESTS=1
 
 if [[ $EUID -ne 0 ]]; then
-  echo "Necesita permisos de administrador: sudo $0 $*" >&2
+  echo "Needs administrator rights: sudo $0 $*" >&2
   exit 1
 fi
 
@@ -40,19 +40,19 @@ case "$FAMILY" in
     ;;
   *" suse "* | *" opensuse "*)
     zypper --non-interactive refresh
-    # openSUSE renombra a menudo los paquetes de WebKitGTK: se piden por su
-    # nombre de pkg-config, que no cambia. appindicator solo hace falta al
-    # ejecutar (se carga en tiempo de ejecución), no para compilar.
+    # openSUSE often renames the WebKitGTK packages: ask for them by their
+    # pkg-config name, which does not change. appindicator is only needed to
+    # run the app (it is loaded at runtime), not to build it.
     zypper --non-interactive install -y gcc gcc-c++ make pkg-config curl wget file git \
       'pkgconfig(webkit2gtk-4.1)' 'pkgconfig(gtk+-3.0)' 'pkgconfig(librsvg-2.0)' \
       'pkgconfig(openssl)' 'pkgconfig(dbus-1)'
     ((TESTS)) && zypper --non-interactive install -y openssh-server openssh-clients gnome-keyring dbus-1 shadow
     ;;
   *)
-    echo "Distribución no reconocida: $ID. Instala a mano el equivalente de:" >&2
-    echo "  webkit2gtk-4.1, gtk3, librsvg, libappindicator-gtk3, openssl, dbus (con cabeceras de desarrollo)" >&2
+    echo "Unrecognized distribution: $ID. Install the equivalent of these by hand:" >&2
+    echo "  webkit2gtk-4.1, gtk3, librsvg, libappindicator-gtk3, openssl, dbus (with development headers)" >&2
     exit 1
     ;;
 esac
 
-echo "Dependencias instaladas para $PRETTY_NAME"
+echo "Dependencies installed for $PRETTY_NAME"

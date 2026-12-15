@@ -1,4 +1,4 @@
-// En Windows, oculta la consola en las versiones de producción.
+// On Windows, hide the console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Prepara un servidor SSH de pruebas en 127.0.0.1:2222 para las pruebas de integración.
+# Sets up a test SSH server on 127.0.0.1:2222 for the integration tests.
 #
-# ⚠ Crea un usuario del sistema con contraseña y arranca un sshd.
-#   Úsalo solo en CI o en una máquina virtual / contenedor desechable.
+# ⚠ Creates a system user with a password and starts an sshd.
+#   Only use it in CI or in a disposable virtual machine / container.
 #
-# Uso:  sudo scripts/test-sshd.sh [carpeta-de-claves]
-# Después: scripts/test-integration.sh
+# Usage:  sudo scripts/test-sshd.sh [keys-folder]
+# Then:   scripts/test-integration.sh
 set -euo pipefail
 
 DIR="${1:-${BASTION_TEST_DIR:-$PWD/.test-ssh}}"
 USER_NAME="${BASTION_TEST_USER:-tester}"
-PASSWORD="${BASTION_TEST_PASSWORD:-Clave-de-prueba-1}"
+PASSWORD="${BASTION_TEST_PASSWORD:-Test-password-1}"
 PORT=2222
 
 if [[ $EUID -ne 0 ]]; then
-  echo "Necesita permisos de administrador: sudo $0" >&2
+  echo "Needs administrator rights: sudo $0" >&2
   exit 1
 fi
 
@@ -22,7 +22,7 @@ MACOS=0
 [[ "$(uname -s)" == "Darwin" ]] && MACOS=1
 
 command -v sshd >/dev/null || command -v /usr/sbin/sshd >/dev/null || {
-  echo "Instalando openssh-server…"
+  echo "Installing openssh-server…"
   apt-get update -qq && apt-get install -y -qq openssh-server
 }
 
@@ -49,12 +49,12 @@ fi
 
 rm -rf "$DIR" && mkdir -p "$DIR"
 ssh-keygen -q -t ed25519 -N '' -f "$DIR/ed25519" -C bastion-ed25519
-ssh-keygen -q -t rsa -b 3072 -m PEM -N '' -f "$DIR/aws.pem" -C bastion-aws   # formato clásico de AWS
-ssh-keygen -q -t ed25519 -N 'frase secreta' -f "$DIR/protegida" -C bastion-protegida
+ssh-keygen -q -t rsa -b 3072 -m PEM -N '' -f "$DIR/aws.pem" -C bastion-aws   # classic AWS format
+ssh-keygen -q -t ed25519 -N 'secret passphrase' -f "$DIR/protected" -C bastion-protected
 ssh-keygen -q -t ed25519 -N '' -f "$DIR/hostkey" -C bastion-host
 
 mkdir -p "$HOME_DIR/.ssh"
-cat "$DIR/ed25519.pub" "$DIR/aws.pem.pub" "$DIR/protegida.pub" > "$HOME_DIR/.ssh/authorized_keys"
+cat "$DIR/ed25519.pub" "$DIR/aws.pem.pub" "$DIR/protected.pub" > "$HOME_DIR/.ssh/authorized_keys"
 chown -R "$USER_NAME" "$HOME_DIR/.ssh"
 chmod 700 "$HOME_DIR/.ssh" && chmod 600 "$HOME_DIR/.ssh/authorized_keys"
 
@@ -76,10 +76,10 @@ EOF
 ((MACOS)) || mkdir -p /run/sshd   # privilege separation directory (Linux only)
 /usr/sbin/sshd -f "$DIR/sshd_config" -E "$DIR/sshd.log"
 
-# Las pruebas leen las claves como el usuario normal.
+# The tests read the keys as the regular user.
 if [[ -n "${SUDO_USER:-}" ]]; then chown -R "$SUDO_USER" "$DIR"; fi
 chmod 644 "$DIR"/*.pub "$DIR/sshd_config"
 
-echo "sshd de pruebas listo en 127.0.0.1:$PORT (usuario $USER_NAME)"
-echo "Claves en: $DIR"
-echo "Ahora ejecuta: BASTION_TEST_DIR=$DIR scripts/test-integration.sh"
+echo "Test sshd ready on 127.0.0.1:$PORT (user $USER_NAME)"
+echo "Keys in: $DIR"
+echo "Now run: BASTION_TEST_DIR=$DIR scripts/test-integration.sh"
