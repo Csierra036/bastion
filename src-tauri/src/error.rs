@@ -20,11 +20,13 @@ pub enum AppError {
 impl From<keyring::Error> for AppError {
     fn from(e: keyring::Error) -> Self {
         match e {
-            keyring::Error::NoStorageAccess(_) | keyring::Error::NoDefaultStore => AppError::Keyring(
-                "Could not open the system keyring. On Linux, check that GNOME Keyring \
+            keyring::Error::NoStorageAccess(_) | keyring::Error::NoDefaultStore => {
+                AppError::Keyring(
+                    "Could not open the system keyring. On Linux, check that GNOME Keyring \
                  or KWallet is installed and unlocked."
-                    .into(),
-            ),
+                        .into(),
+                )
+            }
             other => AppError::Keyring(format!("System keyring: {other}")),
         }
     }

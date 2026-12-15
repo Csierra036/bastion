@@ -183,12 +183,12 @@ fn resolve(
 ) -> AppResult<Target> {
     let name = server.name.clone();
     let jump_err = |e: AppError| match (is_jump, e.to_string().as_str()) {
-        (true, "PASSPHRASE_REQUIRED") => AppError::msg(format!(
-            "Jump host {name} needs a saved passphrase"
-        )),
-        (true, "PASSWORD_REQUIRED") => AppError::msg(format!(
-            "Jump host {name} needs a saved password"
-        )),
+        (true, "PASSPHRASE_REQUIRED") => {
+            AppError::msg(format!("Jump host {name} needs a saved passphrase"))
+        }
+        (true, "PASSWORD_REQUIRED") => {
+            AppError::msg(format!("Jump host {name} needs a saved password"))
+        }
         _ => e,
     };
     let (key, password) = match &server.auth {

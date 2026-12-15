@@ -205,7 +205,10 @@ mod tests {
             true,
         )
         .unwrap();
-        assert!(v.load("k2", None).is_ok(), "did not use the saved passphrase");
+        assert!(
+            v.load("k2", None).is_ok(),
+            "did not use the saved passphrase"
+        );
 
         // Passphrase not remembered: it is asked for when connecting
         v.import(
