@@ -12,6 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, fontStack, type Data, type Group, type Server, type Settings } from "./api";
 import { alertError, confirmDialog, serverDialog, settingsDialog } from "./dialogs";
 import { h, icon } from "./dom";
+import { isMac, modKey, shortcut } from "./platform";
 import { Session } from "./session";
 
 const state = {
@@ -199,7 +200,7 @@ function renderStatus() {
     h("span", { class: n ? "ok" : "" }, `● ${n} ${n === 1 ? "sesión conectada" : "sesiones conectadas"}`),
     h("span", {}, s ? `${s.server.name} · ${s.size}` : ""),
     h("span", { class: "grow" }),
-    h("span", {}, "Ctrl+Shift+T pestaña nueva · Ctrl+Tab cambiar · Ctrl+Shift+W cerrar · Ctrl+Shift+C/V copiar y pegar"),
+    h("span", {}, `${shortcut("Shift", "T")} new tab · ${isMac ? "⌃⇥" : "Ctrl+Tab"} switch · ${shortcut("Shift", "W")} close · ${shortcut("Shift", "C")}/V copy and paste`),
   );
 }
 
@@ -222,8 +223,8 @@ function renderSidebar() {
         h("span", { class: "count" }, String(servers.length))),
       open ? h("div", { class: "group-items" }, servers.map((s) =>
         h("div", { class: active()?.server.id === s.id ? "srv on" : "srv" },
-          h("button", { class: "srv-main", "data-server": s.id, title: "Clic: abrir · Ctrl+clic: abrir otra sesión",
-            onclick: (e: Event) => openServer(s, (e as MouseEvent).ctrlKey || (e as MouseEvent).metaKey) },
+          h("button", { class: "srv-main", "data-server": s.id, title: `Click: open · ${isMac ? "⌘+click" : "Ctrl+click"}: open another session`,
+            onclick: (e: Event) => openServer(s, modKey(e as MouseEvent)) },
             h("span", { class: "dot status" }),
             h("span", { class: "srv-text" },
               h("span", { class: "srv-name" }, s.name),
@@ -313,27 +314,41 @@ function bind() {
   $("btn-disconnect").addEventListener("click", () => active()?.disconnect());
   $("win-min").addEventListener("click", () => win.minimize());
   $("win-max").addEventListener("click", () => win.toggleMaximize());
-  $("win-close").addEventListener("click", async () => {
+  $("win-close").addEventListener("click", () => win.close());
+  // Every way of closing the window lands here: our own button, the macOS
+  // traffic light and the system shortcut (Alt+F4, Cmd+W).
+  win.onCloseRequested(async (e) => {
     const open = state.sessions.filter((s) => s.state === "connected").length;
-    if (open && !(await confirmDialog("Salir de Bastión", `Hay ${open} ${open === 1 ? "sesión abierta" : "sesiones abiertas"}. ¿Cerrar todo?`, null, "Salir"))) return;
+    if (open && !(await confirmDialog("Quit Bastión", `There ${open === 1 ? "is 1 open session" : `are ${open} open sessions`}. Close everything?`, null, "Quit"))) {
+      e.preventDefault();
+      return;
+    }
     state.sessions.forEach((s) => s.disconnect());
-    win.close();
   });
+  const newTab = `New tab (${shortcut("Shift", "T")})`;
+  $("btn-home").title = newTab;
+  $("btn-home").setAttribute("aria-label", newTab);
+  $("btn-split").title = `Show two sessions at once (${shortcut("Shift", "D")})`;
+  $("search-kbd").textContent = shortcut("Shift", "K");
 
   // Atajos con Shift para no chocar con los del terminal (Ctrl+W, Ctrl+T, Ctrl+K en bash).
   document.addEventListener("keydown", (e) => {
     if (document.querySelector(".backdrop")) return;
     const k = e.key.toLowerCase();
     let handled = true;
+    // macOS: Cmd takes Ctrl's place. Cmd+C / Cmd+V also work without Shift
+    // through the native Edit menu.
+    const mod = modKey(e);
     if (e.ctrlKey && e.key === "Tab") cycleTabs(e.shiftKey ? -1 : 1);
-    else if (e.ctrlKey && e.shiftKey && k === "t") activate(null);
-    else if (e.ctrlKey && e.shiftKey && k === "w") { if (state.active) closeTab(state.active); }
-    else if (e.ctrlKey && e.shiftKey && k === "k") ($("search") as HTMLInputElement).focus();
-    else if (e.ctrlKey && e.shiftKey && k === "d") { state.split = !state.split; renderAll(); }
-    else if (e.ctrlKey && e.shiftKey && k === "n") newConnection();
-    else if (e.ctrlKey && e.shiftKey && k === "c") { const t = active()?.term.getSelection(); if (t) navigator.clipboard.writeText(t); }
-    else if (e.ctrlKey && e.shiftKey && k === "v") { navigator.clipboard.readText().then((t) => active()?.term.paste(t)).catch(() => {}); }
-    else if (e.altKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) {
+    else if (mod && e.shiftKey && k === "t") activate(null);
+    else if (mod && e.shiftKey && k === "w") { if (state.active) closeTab(state.active); }
+    else if (mod && e.shiftKey && k === "k") ($("search") as HTMLInputElement).focus();
+    else if (mod && e.shiftKey && k === "d") { state.split = !state.split; renderAll(); }
+    else if (mod && e.shiftKey && k === "n") newConnection();
+    else if (mod && e.shiftKey && k === "c") { const t = active()?.term.getSelection(); if (t) navigator.clipboard.writeText(t); }
+    else if (mod && e.shiftKey && k === "v") { navigator.clipboard.readText().then((t) => active()?.term.paste(t)).catch(() => {}); }
+    // Tab N: Alt+N elsewhere, Cmd+N on macOS (Option+digit types symbols there).
+    else if ((isMac ? e.metaKey && !e.shiftKey : e.altKey && !e.ctrlKey) && /^[1-9]$/.test(e.key)) {
       const s = state.sessions[Number(e.key) - 1]; if (s) activate(s.tabId);
     }
     else handled = false;
@@ -342,6 +357,7 @@ function bind() {
 }
 
 async function main() {
+  document.documentElement.classList.toggle("mac", isMac);
   bind();
   try {
     setData(await api.load());

@@ -1,9 +1,9 @@
 # Bastión — gestor de conexiones SSH
 
-Aplicación de escritorio para **Windows y Linux** que ordena tus conexiones SSH
-por grupos y las abre en pestañas, como un navegador. Funciona **100 % en local**:
-no hay servidor, ni API, ni cuenta. El único tráfico de red son las conexiones SSH
-que abres tú.
+A desktop app for **Windows, macOS and Linux** that organizes your SSH connections
+into groups and opens them in tabs, like a browser. It runs **100% locally**:
+no server, no API, no account. The only network traffic is the SSH connections
+you open yourself.
 
 Hecha con **Tauri 2**: núcleo en **Rust** y la interfaz en **TypeScript + HTML/CSS**,
 con **xterm.js** como terminal.
@@ -28,11 +28,17 @@ Comunes: [Rust](https://rustup.rs) (estable) y [Node.js](https://nodejs.org) 20 
 - *Microsoft C++ Build Tools* (carga de trabajo "Desarrollo para el escritorio con C++").
 - WebView2 ya viene instalado en Windows 10 (actualizado) y 11.
 
-**Ubuntu / Debian**
+**macOS 10.15 or later**
+- Xcode command line tools: `xcode-select --install`.
+- The macOS Keychain and WebKit already ship with the system.
+
+**Linux** (Debian, Ubuntu, Fedora, Arch, openSUSE y derivadas)
 ```bash
-sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
-  libayatana-appindicator3-dev libssl-dev build-essential pkg-config
+sudo scripts/install-linux-deps.sh            # añade --tests para las pruebas de integración
 ```
+El script detecta la distribución e instala WebKitGTK 4.1, GTK 3, librsvg,
+appindicator, OpenSSL y dbus con su gestor de paquetes (apt, dnf, pacman o zypper).
+El CI compila y ejecuta todas las pruebas en Ubuntu, Debian, Fedora, Arch y openSUSE.
 Para el almacén de claves hace falta un llavero del sistema desbloqueado
 (GNOME Keyring o KWallet). En Ubuntu de escritorio ya viene así.
 
@@ -46,6 +52,7 @@ npm run tauri build    # genera los instaladores
 
 Los instaladores se crean en `src-tauri/target/release/bundle/`:
 - Windows: `.msi` y `.exe` (NSIS)
+- macOS: `.app` and `.dmg`
 - Linux: `.deb`, `.AppImage` y `.rpm`
 
 Cada sistema se compila en ese mismo sistema (el `.msi` en Windows, el `.deb` en Linux).
@@ -54,6 +61,8 @@ Para generar ambos automáticamente puedes usar GitHub Actions con `tauri-apps/t
 ## Atajos
 
 Los atajos llevan **Shift** para no chocar con los del terminal (en bash, Ctrl+W borra una palabra y Ctrl+K borra hasta el final de la línea).
+On **macOS**, **⌘** replaces Ctrl (⌘⇧T, ⌘⇧W…), ⌘1…⌘9 replaces Alt+1…9 and
+⌘+click replaces Ctrl+click. Ctrl+Tab stays the same. ⌘C and ⌘V also copy and paste in the terminal.
 
 | Atajo | Acción |
 |---|---|
@@ -70,12 +79,12 @@ Los atajos llevan **Shift** para no chocar con los del terminal (en bash, Ctrl+W
 
 ## Dónde se guardan los datos
 
-| Qué | Linux | Windows |
-|---|---|---|
-| Servidores, grupos y ajustes | `~/.config/dev.bastion.ssh/bastion.json` | `%APPDATA%\dev.bastion.ssh\bastion.json` |
-| Claves .pem (cifradas) | `~/.local/share/dev.bastion.ssh/keys/` | `%APPDATA%\dev.bastion.ssh\keys\` |
-| Huellas de servidores | `~/.local/share/dev.bastion.ssh/known_hosts` | `%APPDATA%\dev.bastion.ssh\known_hosts` |
-| Llave maestra, frases de paso y contraseñas | Secret Service (GNOME Keyring / KWallet) | Administrador de credenciales |
+| What | Linux | Windows | macOS |
+|---|---|---|---|
+| Servers, groups and settings | `~/.config/dev.bastion.ssh/bastion.json` | `%APPDATA%\dev.bastion.ssh\bastion.json` | `~/Library/Application Support/dev.bastion.ssh/bastion.json` |
+| .pem keys (encrypted) | `~/.local/share/dev.bastion.ssh/keys/` | `%APPDATA%\dev.bastion.ssh\keys\` | `~/Library/Application Support/dev.bastion.ssh/keys/` |
+| Server fingerprints | `~/.local/share/dev.bastion.ssh/known_hosts` | `%APPDATA%\dev.bastion.ssh\known_hosts` | `~/Library/Application Support/dev.bastion.ssh/known_hosts` |
+| Master key, passphrases and passwords | Secret Service (GNOME Keyring / KWallet) | Credential Manager | macOS Keychain |
 
 Después de importar un .pem puedes borrar el original: Bastión conserva su propia copia cifrada.
 
@@ -120,12 +129,19 @@ recordada, huella rechazada, huella cambiada y el almacén cifrado.
 
 ## Integración continua y versiones
 
-- **`.github/workflows/ci.yml`** — en cada push a `main` y en cada pull request:
-  compila la interfaz, pasa formato y clippy, compila el núcleo en **Windows y Linux**
-  y ejecuta las pruebas de integración contra un sshd real.
-- **`.github/workflows/release.yml`** — al subir una etiqueta `v*` genera los
-  instaladores de Windows (`.msi`, `.exe`) y Linux (`.deb`, `.AppImage`, `.rpm`) y los
-  deja en un borrador de release.
+- **`.github/workflows/ci.yml`** — on every push to `main` and every pull request:
+  builds the UI, runs format and clippy checks, builds the core on **Windows, macOS and Linux**
+  and runs the integration tests against a real sshd.
+- **`.github/workflows/release.yml`** — when a `v*` tag is pushed, builds the
+  Windows (`.msi`, `.exe`), macOS (universal `.dmg`: Apple Silicon and Intel) and
+  Linux (`.deb`, `.AppImage`, `.rpm`) installers and leaves them in a draft release.
+
+**Unsigned macOS builds:** without an Apple Developer account the app is only
+*ad-hoc* signed, and on first launch macOS warns that it cannot verify the developer
+(open it with right-click › Open, or from System Settings › Privacy & Security).
+To sign and notarize it, add `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID` as
+repository secrets and pass them as `env` to the `tauri-action` step in `release.yml`.
 
 Para sacar una versión nueva: sube el número en `package.json`,
 `src-tauri/Cargo.toml` y `src-tauri/tauri.conf.json`, y luego:
