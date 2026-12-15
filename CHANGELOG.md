@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — December 14, 2026
+
+- The app, its messages and the documentation are now in English.
+
 ## 0.1.1 — December 14, 2026
 
 - Linux: fix the grey (blank) window with the proprietary NVIDIA driver by turning off WebKitGTK's DMA-BUF renderer when that driver is loaded.
