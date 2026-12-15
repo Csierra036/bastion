@@ -1,5 +1,9 @@
 # Cambios
 
+## Unreleased
+
+- Linux: fix the grey (blank) window with the proprietary NVIDIA driver by turning off WebKitGTK's DMA-BUF renderer when that driver is loaded.
+
 ## 0.1.0 — 14 de diciembre de 2026
 
 Primera versión.
