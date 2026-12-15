@@ -1,5 +1,6 @@
-# Checks every push and pull request: formatting, lint, Windows and Linux
-# builds, and integration tests against a real SSH server.
+# Checks every pull request and every push to main: formatting, lint, builds on
+# Windows, macOS and several Linux distributions, and integration tests against
+# a real SSH server.
 name: CI
 
 on:
