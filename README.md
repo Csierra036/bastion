@@ -165,7 +165,8 @@ In the repository's **Settings › Actions › General**, keep
 - Ligaduras en el terminal (`@xterm/addon-ligatures`) y tipografía distinta por grupo.
 - Exportar e importar la configuración para pasarla a otro equipo.
 
-## Licencia
+## License
 
-Aún sin licencia. Elige una (por ejemplo MIT, Apache-2.0 o GPL-3.0) y añade el archivo
-`LICENSE` antes de publicar el repositorio si quieres que otros puedan usar el código.
+[MIT](LICENSE) © 2026 Csierra036. You may use, copy, modify and distribute
+Bastión, including for commercial purposes, as long as the copyright and license
+notice are kept.
